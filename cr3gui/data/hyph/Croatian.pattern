@@ -1,32 +1,46 @@
 <?xml version="1.0" encoding="utf8"?>
 <!--
-  Croatian hyphenation patterns, rebuilt 2026-11-28 with patgen 2.4 from a corrected
-  version of the syllabified word lists of A. Meštrović, S. Martinčić-Ipšić and
-  M. Matešić (2015), Govor 32(1): 3-34, https://langnet.uniri.hr/resources/syllabification/
-  (the source lists are under CC BY-NC-SA 4.0).
+Croatian hyphenation patterns (hr)
+20261128
+Generated with patgen (6 levels, 4843 patterns including 21 full-word patterns) from the syllabified word lists in:
 
-  Rules (Hrvatski pravopis, IHJJ 2013, 8.19.5 i; Hrvatska školska gramatika 1.3):
-    - one-syllable words are not divided (prst, smrt, cvijet, žanr); no single
-      letter at either end; every piece has a vowel or syllabic r; the new line
-      never starts with a consonant group no Croatian word starts with.
-    - dž, lj, nj are one letter (udž-be-nik, za-lju-bi-ti), except across a
-      word-formation boundary (in-jek-ci-ja, pod-žu-pan).
-    - breaks follow confirmed word-formation boundaries (bez-obra-zan, raz-oča-ran,
-      nat-kri-ven, naj-upor-ni-ji, geo-gra-fi-ja); boundaries from Hrvatski jezični
-      portal; breaks inside a first element are allowed where they are ordinary
-      syllable breaks (elek-tro-, an-ti-, iz-van-).
-    - jat ije and je are never divided; ije without evidence that it is not jat
-      is protected.
-    - consonant groups (policy B): stop/fricative + r, l, j go together (ka-pla,
-      mi-sli-ti); other pairs are split (bit-ka, glaz-ba, crk-va, čet-vr-tak);
-      three or more: the first consonant stays (ses-tra, konj-ski) unless the
-      rest cannot start a word.
-    - precision first: positions whose correctness is uncertain are never
-      trained, so some acceptable breaks are not offered.
+  A. Meštrović, S. Martinčić-Ipšić, M. Matešić. "Syllabification based on maximal onset
+  principle for Croatian / Postupak automatskoga slogovanja temeljem načela najvećega
+  pristupa i statistika slogova za hrvatski jezik". Govor/Speech, vol. 32, No. 1,
+  pp. 3-35, 2015. http://www.hfiloloskod.hr/index.php/casopisi/govor
+  Word lists: https://langnet.uniri.hr/resources/syllabification/
 
-  Use with left hyphenmin 2 and right hyphenmin 2.
-  4822 patgen patterns (levels 1-8) + 21 full-word patterns (level 9) for
-  words where the patgen patterns put a break in a forbidden or uncertain place.
+The word lists remain under their original licence, CC BY-NC-SA 4.0. The authors have
+permitted the previously generated patterns to be published under the MIT licence
+(e-mail of 2026-11-04, on behalf of all three authors). That permission covers
+only the previously generated patterns, not the original word lists.
+Applicability of that permission to this regenerated version requires confirmation.
+
+Changes to the word lists before training: refined handling of jat reflexes,
+word-formation boundaries, consonant clusters, digraphs and syllabic r, based on
+Croatian orthographic and grammatical rules. Training optimised to minimise
+incorrect hyphenation and overfitting.
+Use with left_hyphen_min = 2, right_hyphen_min = 2.
+
+MIT License
+
+Copyright (c) 2026 Eduard Oštarijaš
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this
+software and associated documentation files (the "Software"), to deal in the Software
+without restriction, including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons
+to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 -->
 <HyphenationDescription>
 <pattern> ab5raz</pattern>
