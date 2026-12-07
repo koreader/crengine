@@ -2999,7 +2999,9 @@ LVRef<ldomXRange> LVDocView::getPageDocumentRange(int pageIndex) {
         }
     }
     int end_h;
-    for (end_h=height; end_h >= start_h; end_h--) {
+    // Start above end_y (first row of next page), but keep accepting pt.y == end_y below:
+    // the end of this page's last line points at the start of the next line.
+    for (end_h=height-1; end_h >= start_h; end_h--) {
         end = m_doc->createXPointer(lvPoint(GetWidth(), start_y + end_h), PT_DIR_SCAN_BACKWARD_LOGICAL_LAST);
             // (x=GetWidth() might be redundant with PT_DIR_SCAN_BACKWARD_LOGICAL_LAST, but it might help skiping floats)
         // printf("  end (%d=%d): %s\n", end_h, start_y + end_h, UnicodeToLocal(end.toString()).c_str());
