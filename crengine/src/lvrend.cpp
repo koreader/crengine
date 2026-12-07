@@ -11196,6 +11196,10 @@ void setNodeStyle( ldomNode * enode, css_style_ref_t parent_style, LVFontRef par
         if ( parent_style->text_indent.value & 0x00000001 ) { // "hanging" keyword: inherit it too
             pstyle->text_indent.value |= 0x00000001;
         }
+        else {
+            // Clear bit 0 after px conversion so odd px values aren't read as "hanging".
+            pstyle->text_indent.value &= ~0x00000001;
+        }
     }
 
     // border-spacing: computed value: "two absolute lengths"
