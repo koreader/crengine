@@ -2999,15 +2999,23 @@ LVRef<ldomXRange> LVDocView::getPageDocumentRange(int pageIndex) {
         }
     }
     int end_h;
-    for (end_h=height; end_h >= start_h; end_h--) {
+    // Start above end_y, which is the first row of the next page
+    for (end_h=height-1; end_h >= start_h; end_h--) {
         end = m_doc->createXPointer(lvPoint(GetWidth(), start_y + end_h), PT_DIR_SCAN_BACKWARD_LOGICAL_LAST);
             // (x=GetWidth() might be redundant with PT_DIR_SCAN_BACKWARD_LOGICAL_LAST, but it might help skiping floats)
         // printf("  end (%d=%d): %s\n", end_h, start_y + end_h, UnicodeToLocal(end.toString()).c_str());
         if (!end.isNull()) {
-            // Check what we got is really in current page
-            lvPoint pt = end.toPoint(true);
+            // Check what we got is really in current page.
+            // 'end' points just after the line's last char, which toPoint() may place
+            // at the start of the next line: check the position of that last char instead.
+            // (Use a new ldomXPointer: a copy would share end's data, and setOffset() would move end.)
+            lvPoint pt;
+            if (end.isText() && end.getOffset() > 0)
+                pt = ldomXPointer(end.getNode(), end.getOffset() - 1).toPoint(true);
+            else
+                pt = end.toPoint(true); // image / inline-box: offset 0 on the element
             // printf("end pt.y %d start_y %d end_y %d\n", pt.y, start_y, end_y);
-            if (pt.y >= start_y && pt.y <= end_y)
+            if (pt.y >= start_y && pt.y < end_y)
                 break; // we found our end of page xpointer
         }
     }
