@@ -5328,18 +5328,14 @@ bool LVCssDeclaration::parse( const char * &decl, bool higher_importance, lxmlDo
             case cssd_border_bottom_left_radius:
                 IF_g_PUSH_LENGTH_AND_break(2, false, css_val_screen_px, 0);
                 {
-                    // Individual corner: accepts 1 or 2 values (h [ '/' v ])
+                    // Individual corner: <length-percentage>{1,2}, space separated
+                    // (horizontal then vertical radius). Unlike the border-radius
+                    // shorthand, the longhands take no '/'.
                     css_length_t h, v;
                     if (!parse_number_value( decl, h, true ))
                         break;
-                    skip_spaces(decl);
-                    if (*decl == '/') {
-                        decl++; skip_spaces(decl);
-                        if (!parse_number_value( decl, v, true ))
-                            break;
-                    } else {
-                        v = h; // single value => same for vertical
-                    }
+                    if (!parse_number_value( decl, v, true ))
+                        v = h; // single value => same for vertical (decl left untouched)
                     buf<<(lUInt32) (prop_code | importance | parse_important(decl));
                     buf<<(lUInt32) h.type; buf<<(lUInt32) h.value;
                     buf<<(lUInt32) v.type; buf<<(lUInt32) v.value;
