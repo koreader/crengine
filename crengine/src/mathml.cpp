@@ -683,13 +683,18 @@ lString32 MathMLHelper::getMathMLAdjustedText(ldomNode * node, const lChar32 * t
             lquote = node->getAttributeValue(attr_lquote);
         if ( node->hasAttribute(attr_rquote) )
             rquote = node->getAttributeValue(attr_rquote);
+        // An empty quote (valid, it suppresses the quote mark) has nothing
+        // to escape, and must be skipped: replace() would match an empty
+        // string forever.
         // Use a temporary char we're not likely to find in the DOM
-        while ( mtext.replace( lquote, cs32(U"\xFFFF") ) ) ;
-        lString32 repl_lquote = U"\\" + lquote;
-        while ( mtext.replace( cs32(U"\xFFFF"), repl_lquote ) ) ;
-        if ( lquote != rquote ) {
+        if ( !lquote.empty() ) {
+            while ( mtext.replace( lquote, cs32(U"\xFFFF") ) ) ;
+            lString32 repl_lquote = U"\\" + lquote;
+            while ( mtext.replace( cs32(U"\xFFFF"), repl_lquote ) ) ;
+        }
+        if ( !rquote.empty() && lquote != rquote ) {
             while ( mtext.replace( rquote, cs32(U"\xFFFF") ) ) ;
-            lString32 repl_rquote = U"\\" + lquote;
+            lString32 repl_rquote = U"\\" + rquote;
             while ( mtext.replace( cs32(U"\xFFFF"), repl_rquote ) ) ;
         }
     }
