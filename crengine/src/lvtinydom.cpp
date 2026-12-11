@@ -5506,7 +5506,27 @@ bool ldomDocument::partialRender( ldomNode * node ) {
     _renderedBlockCache.reduceSize(1); // Reduce size to save some checking and trashing time
     LVRendPageList newpages;
     LVRendPageContext context( &newpages, _page_height, _def_font->getSize() );
+    // The flow positions this DocFragment at the absolute y base_y, but stores that
+    // as its y relative to its parent. Code using getAbsRect() while rendering (eg.
+    // renderTable() for page splitting) would then be off by the parent's own absolute
+    // top (non-zero when the first DocFragment starts with a collapsed top margin).
+    // Have the parent temporarily at absolute 0 so both agree.
+    ldomNode * frag_parent = node->getParentNode();
+    lvRect frag_parent_rc;
+    frag_parent->getAbsRect(frag_parent_rc);
+    int frag_parent_saved_y = 0;
+    if ( frag_parent_rc.top != 0 ) {
+        RenderRectAccessor pfmt( frag_parent );
+        frag_parent_saved_y = pfmt.getY();
+        pfmt.setY( frag_parent_saved_y - frag_parent_rc.top );
+        pfmt.push();
+    }
     renderBlockElement( context, node, 0, base_y, _page_width, _partial_rerendering_usable_left_overflow, _partial_rerendering_usable_right_overflow);
+    if ( frag_parent_rc.top != 0 ) {
+        RenderRectAccessor pfmt( frag_parent );
+        pfmt.setY( frag_parent_saved_y );
+        pfmt.push();
+    }
     _renderedBlockCache.restoreSize(); // Restore original cache size
     context.Finalize(); // build the new pages
         // As-is, newpages may contain in-page footnotes, but only those found in this same
