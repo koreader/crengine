@@ -1506,8 +1506,9 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
         }
         else if ( pi->start + pi->height > old_y + old_h ) {
             // part of this page after: truncate it
-            pi->start = old_y + old_h;
-            pi->height = pi->start + pi->height - pi->start;
+            int old_end = pi->start + pi->height;
+            pi->start = old_y + old_h + next_pages_shift_y;
+            pi->height = old_end - (old_y + old_h);
             pi->index += added_count - remove_count;
             // printf("%d (%d +%d) truncated\n", pi->index, pi->start, pi->height);
         }

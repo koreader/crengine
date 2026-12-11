@@ -5563,7 +5563,15 @@ bool ldomDocument::partialRender( ldomNode * node ) {
     // Replace the original pages this DocFragment previously rendered to,
     // with the one we just build.
     if ( _doc_pages ) {
-        _doc_pages->replacePages(base_y, orig_h, &newpages, next_fragments_shift_y);
+        int replaced_h = orig_h;
+        if ( node->getNodeIndex() == nb_siblings - 1 && _doc_pages->length() > 0 ) {
+            // Last DocFragment: the last page may extend past its bottom (with
+            // margins collapsed outside of it): replace all pages up to the end.
+            LVRendPageInfo * last = (*_doc_pages)[_doc_pages->length() - 1];
+            if ( last->start + last->height - base_y > replaced_h )
+                replaced_h = last->start + last->height - base_y;
+        }
+        _doc_pages->replacePages(base_y, replaced_h, &newpages, next_fragments_shift_y);
     }
 
     _partial_rerenderings_count++;
