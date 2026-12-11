@@ -1498,7 +1498,10 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
             // printf("%d (%d +%d) truncated\n", pi->index, pi->start, pi->height);
             continue;
         }
-        if ( pi->start >= old_y + old_h ) {
+        // A page with only footnotes (zero height) at old_y + old_h belongs to the
+        // content ending there (the replaced one): it is to be removed, not kept.
+        bool footnotes_only_page_at_end = pi->height == 0 && pi->start == old_y + old_h;
+        if ( pi->start >= old_y + old_h && !footnotes_only_page_at_end ) {
             // page fully after
             pi->start += next_pages_shift_y;
             pi->index += added_count - remove_count;
