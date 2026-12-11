@@ -6024,6 +6024,9 @@ public:
     void setRequestedBaselineType(int baseline_req_type) {
         baseline_req = baseline_req_type;
     }
+    void setSeenContentSincePageSplit() {
+        seen_content_since_page_split = true;
+    }
     int getBaselineAbsoluteY(ldomNode * node=NULL) {
         // Quotes from https://www.w3.org/TR/CSS21/visudet.html#propdef-vertical-align
         // Note that our table rendering code has not been updated to use FlowState,
@@ -9741,7 +9744,8 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int 
 
 // Entry points for rendering the root node, a table cell or a float
 int renderBlockElement(LVRendPageContext & context, ldomNode * enode, int x, int y, int width,
-            int usable_left_overflow, int usable_right_overflow, int direction, int * baseline, lUInt32 rend_flags )
+            int usable_left_overflow, int usable_right_overflow, int direction, int * baseline, lUInt32 rend_flags,
+            bool starts_after_content )
 {
     if ( BLOCK_RENDERING(rend_flags, ENHANCED) ) {
         // Create a flow state (aka "block formatting context") for the rendering
@@ -9754,6 +9758,12 @@ int renderBlockElement(LVRendPageContext & context, ldomNode * enode, int x, int
         flow.moveDown(y);
         if (baseline != NULL) {
             flow.setRequestedBaselineType(*baseline);
+        }
+        if ( starts_after_content ) {
+            // As in a full rendering, where some content precedes: a page break
+            // "always" at our start is then not ignored (unless the flags allow
+            // it anyway), and its collapsed top margin is not discarded.
+            flow.setSeenContentSincePageSplit();
         }
         renderBlockElementEnhanced( &flow, enode, x, width, rend_flags );
         if (baseline != NULL) {

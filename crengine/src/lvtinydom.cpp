@@ -5521,7 +5521,13 @@ bool ldomDocument::partialRender( ldomNode * node ) {
         pfmt.setY( frag_parent_saved_y - frag_parent_rc.top );
         pfmt.push();
     }
-    renderBlockElement( context, node, 0, base_y, _page_width, _partial_rerendering_usable_left_overflow, _partial_rerendering_usable_right_overflow);
+    // A DocFragment that is not the first follows some content in a full rendering: lay it
+    // out as such, so its page-break-before is ensured as with the full rendering (without
+    // the ALLOW_PAGE_BREAK_WHEN_NO_CONTENT rendering flag, it would be ignored as at the start
+    // of the document, and its collapsed top margin discarded at the top of its first page).
+    renderBlockElement( context, node, 0, base_y, _page_width, _partial_rerendering_usable_left_overflow,
+                        _partial_rerendering_usable_right_overflow, REND_DIRECTION_UNSET, NULL,
+                        getRenderBlockRenderingFlags(), node->getNodeIndex() > 0 );
     if ( frag_parent_rc.top != 0 ) {
         RenderRectAccessor pfmt( frag_parent );
         pfmt.setY( frag_parent_saved_y );
