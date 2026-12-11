@@ -1528,6 +1528,17 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
     // printf("LVRendPageList::replacePages at %d (h=%d +%d): %d/%d -%d+%d\n", old_y, old_h, next_pages_shift_y, remove_idx, insert_idx, remove_count, pages->length());
     if ( remove_idx >= 0 )
         erase( remove_idx, remove_count );
+    // Footnotes are drawn from their own position in the document: shift
+    // those located after the replaced area, in all the pages we keep.
+    if ( next_pages_shift_y ) {
+        for ( int i=0; i < length(); i++ ) {
+            LVRendPageInfo * pi = ((*this)[i]);
+            for ( int j=0; j < pi->footnotes.length(); j++ ) {
+                if ( pi->footnotes[j].start >= old_y + old_h )
+                    pi->footnotes[j].start += next_pages_shift_y;
+            }
+        }
+    }
     if ( insert_idx < 0 )
         insert_idx = length();
     while ( pages->length() ) {
