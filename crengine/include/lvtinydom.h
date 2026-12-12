@@ -2274,7 +2274,7 @@ public:
     };
 
     /// searches for specified text inside range
-    bool findText( lString32 pattern, bool caseInsensitive, bool reverse, ldomXRangeList & ranges, int maxCount, int maxHeight, int maxHeightCheckStartY = -1, bool checkMaxFromStart = false, bool patternIsRegex = false, lUInt32 searchFlags = LDOM_FIND_TEXT_NONE );
+    bool findText( lString32 pattern, bool caseInsensitive, bool reverse, ldomXRangeList & ranges, int maxCount, int maxHeight, int maxHeightCheckStartY = -1, bool checkMaxFromStart = false, bool patternIsRegex = false, lUInt32 searchFlags = LDOM_FIND_TEXT_NONE, bool maxHeightCheckStartOnExistingMatch = false );
 };
 
 class ldomMarkedText
@@ -3006,7 +3006,7 @@ public:
     /// get rendered block cache object
     CVRendBlockCache & getRendBlockCache() { return _renderedBlockCache; }
 
-    bool findText( lString32 pattern, bool caseInsensitive, bool reverse, int minY, int maxY, ldomXRangeList & ranges, int maxCount, int maxHeight, int maxHeightCheckStartY = -1, bool patternIsRegex = false, lUInt32 searchFlags = LDOM_FIND_TEXT_NONE );
+    bool findText( lString32 pattern, bool caseInsensitive, bool reverse, int minY, int maxY, ldomXRangeList & ranges, int maxCount, int maxHeight, int maxHeightCheckStartY = -1, bool patternIsRegex = false, lUInt32 searchFlags = LDOM_FIND_TEXT_NONE, bool maxHeightCheckStartOnExistingMatch = false );
 #endif
 };
 
