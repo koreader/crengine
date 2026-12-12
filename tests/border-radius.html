@@ -144,7 +144,7 @@ figcaption code {
 <p>Radius values used throughout, applied consistently across border styles so results are directly comparable:</p>
 <ul>
   <li><code>30px</code> -- uniform circular corners</li>
-  <li><code>25% 10%</code> -- uniform elliptical corners (two values: horizontal / vertical)</li>
+  <li><code>25% 10%</code> -- two values: top-left/bottom-right 25%, top-right/bottom-left 10% (circular corners; elliptical ones need the slash syntax)</li>
   <li><code>10% 30% 50% 70%</code> -- four distinct corner radii (top-left, top-right, bottom-right, bottom-left)</li>
   <li><code>10% / 50%</code> -- small horizontal radius, large vertical radius (slash syntax)</li>
   <li><code>10px 100px / 120px</code> -- the vertical radius (120px on all four corners) exceeds the 120px box height, so the radii must be scaled down per the CSS corner-overlap rules</li>
@@ -200,6 +200,16 @@ figcaption code {
     <figure>
       <div class="demo none" style="border-radius: 0% 20% 0% 20%;"></div>
       <figcaption><code>border-radius: 0% 20% 0% 20%;</code></figcaption>
+    </figure>
+
+    <figure>
+      <div class="demo none" style="border-top-left-radius: 50% 20%; border-bottom-right-radius: 40px 80px;"></div>
+      <figcaption>longhands, space-separated h v: <code>border-top-left-radius: 50% 20%; border-bottom-right-radius: 40px 80px;</code> -- must match the next one</figcaption>
+    </figure>
+
+    <figure>
+      <div class="demo none" style="border-radius: 50% 0 40px 0 / 20% 0 80px 0;"></div>
+      <figcaption><code>border-radius: 50% 0 40px 0 / 20% 0 80px 0;</code></figcaption>
     </figure>
 
   </div>

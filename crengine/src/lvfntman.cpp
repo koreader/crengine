@@ -5403,7 +5403,14 @@ private:
     }
     bool hasSeparateSmallFont() const { return _smallFont != _font; }
     static bool isLowercase(lChar32 ch) {
+#if USE_HARFBUZZ==1
+        // Not CH_PROP_LOWER: it is also set on uncased letters (Unicode Lo, e.g.
+        // Devanagari, Hebrew, CJK), which must be left alone.
+        return hb_unicode_general_category(hb_unicode_funcs_get_default(), ch)
+                == HB_UNICODE_GENERAL_CATEGORY_LOWERCASE_LETTER;
+#else
         return (lGetCharProps(ch) & CH_PROP_LOWER) != 0;
+#endif
     }
     static bool isUppercase(lChar32 ch) {
         return (lGetCharProps(ch) & CH_PROP_UPPER) != 0;
@@ -5428,9 +5435,28 @@ private:
               widths(new lUInt16[len]), flags(new lUInt8[len]) {}
         ~MappedRun() { delete[] font; delete[] mapped; delete[] widths; delete[] flags; }
     };
-    void fillMappedRun(const lChar32 * text, int len, MappedRun & run) const {
-        for (int i = 0; i < len; i++)
+    // Returns false if nothing was remapped, so the text can go to _font as is.
+    bool fillMappedRun(const lChar32 * text, int len, MappedRun & run) const {
+        bool remapped = false;
+        for (int i = 0; i < len; i++) {
             mapChar(text[i], run.font[i], run.mapped[i]);
+#if USE_HARFBUZZ==1
+            // Keep a combining mark in the run of the shrunk capital it follows,
+            // so it is shaped (positioned) together with its base.
+            if (i > 0 && run.font[i-1] == _smallFont && run.font[i] != _smallFont) {
+                hb_unicode_general_category_t cat = hb_unicode_general_category(hb_unicode_funcs_get_default(), text[i]);
+                if (cat == HB_UNICODE_GENERAL_CATEGORY_NON_SPACING_MARK
+                        || cat == HB_UNICODE_GENERAL_CATEGORY_SPACING_MARK
+                        || cat == HB_UNICODE_GENERAL_CATEGORY_ENCLOSING_MARK) {
+                    run.font[i] = _smallFont;
+                    run.mapped[i] = text[i];
+                }
+            }
+#endif
+            if (run.font[i] != _font || run.mapped[i] != text[i])
+                remapped = true;
+        }
+        return remapped;
     }
 public:
     /// Synthesis: smallFont is the ~75% instance used for shrunk glyphs.
@@ -5454,8 +5480,11 @@ public:
         { LVFont* f; lChar32 m; mapChar(ch, f, m); return f->getLeftSideBearing(m, n, i); }
     virtual int getRightSideBearing(lChar32 ch, bool n=false, bool i=false)
         { LVFont* f; lChar32 m; mapChar(ch, f, m); return f->getRightSideBearing(m, n, i); }
-    virtual bool getGlyphInfo(lUInt32 c, glyph_info_t* g, lChar32 d=0, bool gi=false, bool fb=false)
-        { LVFont* f; lChar32 m; mapChar((lChar32)c, f, m); return f->getGlyphInfo((lUInt32)m, g, d, gi, fb); }
+    virtual bool getGlyphInfo(lUInt32 c, glyph_info_t* g, lChar32 d=0, bool gi=false, bool fb=false) {
+        if (gi) // a glyph index of the normal font, not a character to map
+            return _font->getGlyphInfo(c, g, d, true, fb);
+        LVFont* f; lChar32 m; mapChar((lChar32)c, f, m); return f->getGlyphInfo((lUInt32)m, g, d, false, fb);
+    }
     virtual bool getGlyphExtraMetric(glyph_extra_metric_t mt, lUInt32 c, int& v,
                                       bool s=true, lChar32 d=0, bool fb=false)
         { LVFont* f; lChar32 m; mapChar((lChar32)c, f, m); return f->getGlyphExtraMetric(mt, (lUInt32)m, v, s, d, fb); }
@@ -5465,7 +5494,8 @@ public:
         if (len <= 0)
             return 0;
         MappedRun run(len);
-        fillMappedRun(text, len, run);
+        if (!fillMappedRun(text, len, run))
+            return _font->getTextWidth(text, len, lc);
         lUInt32 w = 0;
         int i = 0;
         while (i < len) {
@@ -5492,7 +5522,8 @@ public:
         if (len <= 0)
             return 0;
         MappedRun run(len);
-        fillMappedRun(text, len, run);
+        if (!fillMappedRun(text, len, run))
+            return _font->measureText(text, len, widths, flags, max_width, def_char, lc, ls, ah, hints);
         int total = 0;
         int i = 0;
         while (i < len) {
@@ -5525,7 +5556,10 @@ public:
         lUInt32 noDecFlags = flags & ~LFNT_DRAW_DECORATION_MASK;
         if (len > 0) {
             MappedRun run(len);
-            fillMappedRun(text, len, run);
+            if (!fillMappedRun(text, len, run))
+                return _font->DrawTextString(buf, x, y, text, len, def_char, palette, addHyphen, lc,
+                                             flags, letter_spacing, width, text_decoration_back_gap,
+                                             target_w, target_h, svg);
             int i = 0;
             while (i < len) {
                 LVFont* f = run.font[i];
@@ -6575,6 +6609,7 @@ class LVFontSelector {
         return best;
     }
 
+public:
     // requested: opsz (font-optical-sizing) and wdth (font-width); wght and
     //            ital/slnt come from the weight/italic parameters.
     // computed:  the full axis set to hand to FreeType, clamped to the face's
@@ -6632,6 +6667,7 @@ class LVFontSelector {
         return computed;
     }
 
+private:
     // Whether a face may be used by the given document/DocFragment at all.
     static bool faceVisible(const LVFontFace& face, int documentId, int docFragmentIdx)
     {
@@ -8049,8 +8085,8 @@ public:
             // `requested` - computeVariations() derives them solely from the
             // `italic` bool - so pass the original CSS-requested `italic` flag
             // (not `face.is_italic || italicize`, which is false for axis-based
-            // oblique faces like Acumin's slnt axis) so the small font's selector
-            // pass recomputes the same slant the main face got.
+            // oblique faces like Acumin's slnt axis) so the small font's
+            // computeVariations() gives the same slant the main face got.
             LVFontVariations smallVars;
             if (computed_variations.wdth_set)
                 smallVars.set(LVFONT_TAG_WDTH, computed_variations.wdth);
@@ -8060,10 +8096,12 @@ public:
             // of extra weight on the small font to compensate.
             int small_weight = weight + 100;
             if (small_weight > 1000) small_weight = 1000;
-            LVFontRef smallRef = GetFont(small_size, small_weight, italic,
-                                         face.css_family, face.typeface,
+            // Use the face already selected rather than matching the family again:
+            // a new match has no DocFragment context, so it would skip a
+            // DocFragment-scoped embedded face and pick some other font.
+            LVFontRef smallRef = fontForFace(face, small_size, small_weight, italic,
                                          features & ~(LFNT_OT_FEATURES_P_SMCP | LFNT_OT_FEATURES_P_C2SC),
-                                         face.documentId, false, smallVars.empty() ? NULL : &smallVars);
+                                         _font_selector.computeVariations(face, smallVars, small_weight, italic));
             if (!smallRef.isNull())
                 ref = LVFontRef(new LVFontSmallCapsTransform(ref, smallRef,
                                     (features & LFNT_OT_FEATURES_P_C2SC) != 0));
@@ -8077,6 +8115,30 @@ public:
 
         _instance_cache.put(key, ref);
         return ref;
+    }
+
+    /// Get an instance of an already selected face, from the instance cache or newly loaded.
+    LVFontRef fontForFace(const LVFontFace& face, int size, int weight, bool italic,
+                          int features, const LVFontVariations& computed_variations)
+    {
+        int face_size = size;
+        if (face.css_family == css_ff_monospace && GetMonospaceSizeScale() != 100)
+            face_size = size * GetMonospaceSizeScale() / 100;
+
+        LVFontInstanceKey key;
+        key.face_id          = face.id();
+        key.size             = size;
+        key.face_size        = face_size;
+        key.features         = features;
+        key.requested_weight = weight;
+        key.requested_italic = italic;
+        key.computed_variations_hash = computed_variations.hash();
+
+        LVFontRef cached = _instance_cache.get(key);
+        if (!cached.isNull()) return cached;
+
+        return loadAndCache(face, size, face_size, weight, italic,
+                            features, computed_variations, key);
     }
 
     virtual LVFontRef GetFont(int size, int weight, bool italic, css_font_family_t css_family, lString8 typeface,
@@ -8101,26 +8163,8 @@ public:
             return LVFontRef(NULL);
         }
 
-        // 2. Build instance cache key.
-        int face_size = size;
-        if (m.face->css_family == css_ff_monospace && GetMonospaceSizeScale() != 100)
-            face_size = size * GetMonospaceSizeScale() / 100;
-
-        LVFontInstanceKey key;
-        key.face_id          = m.face->id();
-        key.size             = size;
-        key.face_size        = face_size;
-        key.features         = features;
-        key.requested_weight = weight;
-        key.requested_italic = italic;
-        key.computed_variations_hash = m.computed_variations.hash();
-
-        // 3. Return cached instance if available; otherwise load and cache.
-        LVFontRef cached = _instance_cache.get(key);
-        if (!cached.isNull()) return cached;
-
-        return loadAndCache(*m.face, size, face_size, weight, italic,
-                            features, m.computed_variations, key);
+        // 2. Return cached instance if available; otherwise load and cache.
+        return fontForFace(*m.face, size, weight, italic, features, m.computed_variations);
     }
 
     bool checkCharSet( FT_Face face )
