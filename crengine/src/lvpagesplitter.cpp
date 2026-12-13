@@ -1320,6 +1320,10 @@ public:
                 flushCurrentPage();
             }
         }
+        // The last flushCurrentPage() may have pushed delayed footnotes to a new
+        // page: add it, as a footnotes-only page.
+        if ( cur_page_nb_footnotes_lines > 0 && cur_page_nb_lines == 0 )
+            flushCurrentPage(false);
     }
 };
 #endif // !USE_LEGACY_PAGESPLITTER
