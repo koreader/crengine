@@ -5563,7 +5563,8 @@ bool ldomDocument::partialRender( ldomNode * node ) {
     // Replace the original pages this DocFragment previously rendered to,
     // with the one we just build.
     if ( _doc_pages ) {
-        _doc_pages->replacePages(base_y, orig_h, &newpages, next_fragments_shift_y);
+        bool is_last_fragment = node->getNodeIndex() == nb_siblings - 1;
+        _doc_pages->replacePages(base_y, orig_h, &newpages, next_fragments_shift_y, is_last_fragment);
     }
 
     _partial_rerenderings_count++;
