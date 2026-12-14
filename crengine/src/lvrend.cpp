@@ -5982,6 +5982,9 @@ public:
     int getCurrentRelativeY() {
         return c_y - l_y;
     }
+    void setCurrentLevelAbsoluteY(int y) {
+        l_y = y;
+    }
     int getCurrentLevel() {
         return level;
     }
@@ -9741,7 +9744,8 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int 
 
 // Entry points for rendering the root node, a table cell or a float
 int renderBlockElement(LVRendPageContext & context, ldomNode * enode, int x, int y, int width,
-            int usable_left_overflow, int usable_right_overflow, int direction, int * baseline, lUInt32 rend_flags )
+            int usable_left_overflow, int usable_right_overflow, int direction, int * baseline, lUInt32 rend_flags,
+            int container_y )
 {
     if ( BLOCK_RENDERING(rend_flags, ENHANCED) ) {
         // Create a flow state (aka "block formatting context") for the rendering
@@ -9752,6 +9756,7 @@ int renderBlockElement(LVRendPageContext & context, ldomNode * enode, int x, int
         FlowState flow( context, width, usable_left_overflow, usable_right_overflow, rend_flags,
                                 direction, TextLangMan::getLangNodeIndex(enode) );
         flow.moveDown(y);
+        flow.setCurrentLevelAbsoluteY(container_y); // enode's y will be relative to this
         if (baseline != NULL) {
             flow.setRequestedBaselineType(*baseline);
         }
@@ -9767,7 +9772,7 @@ int renderBlockElement(LVRendPageContext & context, ldomNode * enode, int x, int
     else {
         // (Legacy rendering does not support direction)
         // (Partial support for hanging punctuation by just propagating the page right margin)
-        return renderBlockElementLegacy( context, enode, x, y, width, usable_right_overflow);
+        return renderBlockElementLegacy( context, enode, x, y - container_y, width, usable_right_overflow);
     }
 }
 int renderBlockElement( LVRendPageContext & context, ldomNode * enode, int x, int y, int width,
