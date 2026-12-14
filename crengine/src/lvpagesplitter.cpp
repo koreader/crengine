@@ -1495,6 +1495,14 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
     int added_count = pages->length();
     for  ( int i=0; i < length(); i++ ) {
         LVRendPageInfo * pi = ((*this)[i]);
+        // Footnotes are drawn from their own y in the document: shift those located after the
+        // replaced area. This includes those of the pages before it: pages made by the initial
+        // full rendering may have footnotes from later fragments, and they are used as-is (not
+        // rerendered) if we get back to the rendering settings they were made with.
+        for ( int j=0; j < pi->footnotes.length(); j++ ) {
+            if ( pi->footnotes[j].start >= old_y + old_h )
+                pi->footnotes[j].start += next_pages_shift_y;
+        }
         if ( pi->start + pi->height <= old_y ) {
             // printf("%d (%d +%d) left as is\n", pi->index, pi->start, pi->height);
             continue; // page fully before
