@@ -5506,7 +5506,21 @@ bool ldomDocument::partialRender( ldomNode * node ) {
     _renderedBlockCache.reduceSize(1); // Reduce size to save some checking and trashing time
     LVRendPageList newpages;
     LVRendPageContext context( &newpages, _page_height, _def_font->getSize() );
-    renderBlockElement( context, node, 0, base_y, _page_width, _partial_rerendering_usable_left_overflow, _partial_rerendering_usable_right_overflow);
+    // When the book starts with a top margin (the collapsed top margins of the first DocFragment
+    // and its first children), the full rendering has shifted down by that margin the parent of
+    // all DocFragments (the top <body>, child of the root node). We render from the absolute y
+    // base_y, so provide the absolute y of this parent: our DocFragment will have its right y
+    // relative to it, and getAbsRect() will be accurate while rendering (renderTable() uses it
+    // to position the lines it adds for page splitting).
+    int parent_y = base_y - base_rel_y;
+    // A DocFragment that is not the first follows some content in a full rendering: lay it
+    // out as such, so its page-break-before is ensured as with the full rendering (without
+    // the ALLOW_PAGE_BREAK_WHEN_NO_CONTENT rendering flag, it would be ignored as at the start
+    // of the document, and its collapsed top margin discarded at the top of its first page).
+    bool starts_after_content = node->getNodeIndex() > 0;
+    renderBlockElement( context, node, 0, base_y, _page_width, _partial_rerendering_usable_left_overflow,
+                        _partial_rerendering_usable_right_overflow, REND_DIRECTION_UNSET, NULL,
+                        getRenderBlockRenderingFlags(), parent_y, starts_after_content );
     _renderedBlockCache.restoreSize(); // Restore original cache size
     context.Finalize(); // build the new pages
         // As-is, newpages may contain in-page footnotes, but only those found in this same
@@ -5563,7 +5577,8 @@ bool ldomDocument::partialRender( ldomNode * node ) {
     // Replace the original pages this DocFragment previously rendered to,
     // with the one we just build.
     if ( _doc_pages ) {
-        _doc_pages->replacePages(base_y, orig_h, &newpages, next_fragments_shift_y);
+        bool is_last_fragment = node->getNodeIndex() == nb_siblings - 1;
+        _doc_pages->replacePages(base_y, orig_h, &newpages, next_fragments_shift_y, is_last_fragment);
     }
 
     _partial_rerenderings_count++;
@@ -5642,6 +5657,10 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
 
             // Save rendering settings and hash, so a next checkRenderContext() can notice any new change
             updateRenderContext();
+            // Forget the DocFragments rendered with previous settings: when going back to
+            // them, the pages of these DocFragments may show footnotes from other ones,
+            // laid out with other settings since.
+            _rendered_fragments.clear();
             // Let frontend know some partial rerenderings is needed, so it can trigger drawing
             // of the current page and get the current DocFragment partially rerendered.
             _rerendering_delayed = true;

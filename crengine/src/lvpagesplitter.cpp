@@ -1320,6 +1320,11 @@ public:
                 flushCurrentPage();
             }
         }
+        // The last flushCurrentPage() may have pushed all the delayed footnotes to a
+        // new page: add it, as a footnotes-only page. (No more delayed footnotes to
+        // push at this point, hence the false.)
+        if ( cur_page_nb_footnotes_lines > 0 && cur_page_nb_lines == 0 )
+            flushCurrentPage(false);
     }
 };
 #endif // !USE_LEGACY_PAGESPLITTER
@@ -1479,8 +1484,16 @@ bool LVRendPageInfo::deserialize( SerialBuf & buf )
     return !buf.error();
 }
 
-void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, int next_pages_shift_y)
+void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, int next_pages_shift_y, bool is_last_fragment)
 {
+    if ( is_last_fragment && length() > 0 ) {
+        // The last page may extend past the bottom of the last fragment (with
+        // margins collapsed outside of it): replace all pages up to the end.
+        LVRendPageInfo * last = (*this)[length() - 1];
+        int h_to_end = last->start + last->height - old_y;
+        if ( h_to_end > old_h )
+            old_h = h_to_end;
+    }
     int remove_idx = -1;
     int remove_count = 0;
     int insert_idx = -1;
@@ -1498,7 +1511,17 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
             // printf("%d (%d +%d) truncated\n", pi->index, pi->start, pi->height);
             continue;
         }
-        if ( pi->start >= old_y + old_h ) {
+        // Footnotes are drawn from their y in the document: shift those after the replaced
+        // area, as their pages. (Pages before have none there, unless they are stale and
+        // will be rerendered before being shown.)
+        for ( int j=0; j < pi->footnotes.length(); j++ ) {
+            if ( pi->footnotes[j].start >= old_y + old_h )
+                pi->footnotes[j].start += next_pages_shift_y;
+        }
+        // A zero-height page at old_y + old_h is probably related to the replaced
+        // stuff (ie. a page with only footnotes, or a forced blank page): remove it.
+        bool zero_height_page_at_end = pi->height == 0 && pi->start == old_y + old_h;
+        if ( pi->start >= old_y + old_h && !zero_height_page_at_end ) {
             // page fully after
             pi->start += next_pages_shift_y;
             pi->index += added_count - remove_count;
@@ -1506,8 +1529,9 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
         }
         else if ( pi->start + pi->height > old_y + old_h ) {
             // part of this page after: truncate it
-            pi->start = old_y + old_h;
-            pi->height = pi->start + pi->height - pi->start;
+            int old_end = pi->start + pi->height;
+            pi->start = old_y + old_h + next_pages_shift_y;
+            pi->height = old_end - (old_y + old_h);
             pi->index += added_count - remove_count;
             // printf("%d (%d +%d) truncated\n", pi->index, pi->start, pi->height);
         }
