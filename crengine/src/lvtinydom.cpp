@@ -5657,6 +5657,10 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
 
             // Save rendering settings and hash, so a next checkRenderContext() can notice any new change
             updateRenderContext();
+            // Forget the DocFragments rendered with previous settings: when going back to
+            // them, the pages of these DocFragments may show footnotes from other ones,
+            // laid out with other settings since.
+            _rendered_fragments.clear();
             // Let frontend know some partial rerenderings is needed, so it can trigger drawing
             // of the current page and get the current DocFragment partially rerendered.
             _rerendering_delayed = true;
