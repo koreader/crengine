@@ -56,6 +56,9 @@
 
 #define RN_LINE_IS_RTL 0x1000
 
+// First line (not discardable at start) of a <DocFragment>
+#define RN_LINE_FRAGMENT_START 0x2000
+
 #define RN_GET_SPLIT_BEFORE(flags) ((flags >> RN_SPLIT_BEFORE) & 0x7)
 #define RN_GET_SPLIT_AFTER(flags)  ((flags >> RN_SPLIT_AFTER)  & 0x7)
 
@@ -416,6 +419,8 @@ class LVRendPageContext
     int max_flow;
     // to know if current flow got some lines
     bool current_flow_empty;
+    // to flag the next added line as the start of a DocFragment
+    bool fragment_start_pending;
 
     LVHashTable<lString32, LVFootNoteRef> footNotes;
 
@@ -539,6 +544,9 @@ public:
     bool wantsLines() { return gather_lines; }
 
     void newFlow( bool nonlinear );
+
+    /// Flag the next line added as the start of a DocFragment
+    void newFragment() { fragment_start_pending = true; }
 
     /// Get the number of links in the current line links list, or
     // in link_ids when !gather_lines
