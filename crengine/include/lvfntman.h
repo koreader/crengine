@@ -1296,6 +1296,12 @@ LVFontRef LVCreateFontTransform( LVFontRef baseFont, int transformFlags );
 /// current font manager pointer
 extern LVFontManager * fontMan;
 
+/// Vertical writing (CJK tategaki) support: when enabled, glyphs are
+/// rasterized rotated 90° counter-clockwise, so that a page buffer rotated
+/// 90° clockwise shows upright characters in vertical columns.
+void SetVerticalWritingMode(bool enable);
+bool GetVerticalWritingMode();
+
 /// initializes font manager
 bool InitFontManager( lString8 path );
 
