@@ -258,6 +258,12 @@ bGetPPS(FILE *pFile,
 			return FALSE;
 		}
 		tNameSize = (size_t)usGetWord(0x40, aucBytes);
+		if (tNameSize > 2 * sizeof(atPPSlist[iIndex].szName)) {
+			/* Name longer than szName can hold (CVE-2014-8123) */
+			werr(0, "The Property Set Storage is damaged");
+			atPPSlist = xfree(atPPSlist);
+			return FALSE;
+		}
 		tNameSize = (tNameSize + 1) / 2;
 		vName2String(atPPSlist[iIndex].szName, aucBytes, tNameSize);
 		atPPSlist[iIndex].ucType = ucGetByte(0x42, aucBytes);
