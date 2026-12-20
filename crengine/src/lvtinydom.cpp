@@ -5506,7 +5506,16 @@ bool ldomDocument::partialRender( ldomNode * node ) {
     _renderedBlockCache.reduceSize(1); // Reduce size to save some checking and trashing time
     LVRendPageList newpages;
     LVRendPageContext context( &newpages, _page_height, _def_font->getSize() );
-    renderBlockElement( context, node, 0, base_y, _page_width, _partial_rerendering_usable_left_overflow, _partial_rerendering_usable_right_overflow);
+    // When the book starts with a top margin (the collapsed top margins of the first DocFragment
+    // and its first children), the full rendering has shifted down by that margin the parent of
+    // all DocFragments (the top <body>, child of the root node). We render from the absolute y
+    // base_y, so provide the absolute y of this parent: our DocFragment will have its right y
+    // relative to it, and getAbsRect() will be accurate while rendering (renderTable() uses it
+    // to position the lines it adds for page splitting).
+    int parent_y = base_y - base_rel_y;
+    renderBlockElement( context, node, 0, base_y, _page_width, _partial_rerendering_usable_left_overflow,
+                        _partial_rerendering_usable_right_overflow, REND_DIRECTION_UNSET, NULL,
+                        getRenderBlockRenderingFlags(), parent_y );
     _renderedBlockCache.restoreSize(); // Restore original cache size
     context.Finalize(); // build the new pages
         // As-is, newpages may contain in-page footnotes, but only those found in this same

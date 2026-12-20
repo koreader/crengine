@@ -174,8 +174,12 @@ void renderFinalBlock( ldomNode * node, LFormattedText * txform, RenderRectAcces
 int renderBlockElement( LVRendPageContext & context, ldomNode * enode, int x, int y, int width,
         int usable_left_overflow=0, int usable_right_overflow=0, int direction=REND_DIRECTION_UNSET, int * baseline=NULL );
 /// renders block which contains subblocks
+/// - container_y: absolute y of enode's container, to be provided when y is an absolute y and
+///   this container is not at 0 (as when partially rendering a DocFragment), so enode gets its
+///   right y relative to it
 int renderBlockElement( LVRendPageContext & context, ldomNode * enode, int x, int y, int width,
-        int usable_left_overflow, int usable_right_overflow, int direction, int * baseline, lUInt32 rend_flags );
+        int usable_left_overflow, int usable_right_overflow, int direction, int * baseline, lUInt32 rend_flags,
+        int container_y=0 );
 /// renders table element
 int renderTable( LVRendPageContext & context, ldomNode * element, int x, int y, int width,
                  bool shrink_to_fit, int min_width, int & fitted_width, int direction=REND_DIRECTION_UNSET,
