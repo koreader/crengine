@@ -1506,6 +1506,12 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
             // printf("%d (%d +%d) truncated\n", pi->index, pi->start, pi->height);
             continue;
         }
+        // Footnotes are drawn from their y in the document: shift those after the replaced
+        // area, as the pages showing them may be already rerendered, and won't be again.
+        for ( int j=0; j < pi->footnotes.length(); j++ ) {
+            if ( pi->footnotes[j].start >= old_y + old_h )
+                pi->footnotes[j].start += next_pages_shift_y;
+        }
         // A zero-height page at old_y + old_h is probably related to the replaced
         // stuff (ie. a page with only footnotes, or a forced blank page): remove it.
         bool zero_height_page_at_end = pi->height == 0 && pi->start == old_y + old_h;
