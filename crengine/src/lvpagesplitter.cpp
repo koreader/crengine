@@ -54,6 +54,7 @@ LVRendPageContext::LVRendPageContext(LVRendPageList * pageList, int pageHeight, 
     : callback(NULL), totalFinalBlocks(0)
     , renderedFinalBlocks(0), lastPercent(-1), page_list(pageList), page_h(pageHeight)
     , doc_font_size(docFontSize), gather_lines(gatherLines), current_flow(0), max_flow(0), current_flow_empty(false)
+    , fragment_start_pending(false)
     , footNotes(64), curr_note(NULL)
 {
     if ( callback ) {
@@ -189,6 +190,11 @@ void LVRendPageContext::AddLine( int starty, int endy, int flags )
     #endif
     if ( curr_note!=NULL )
         flags |= RN_SPLIT_FOOT_NOTE;
+    else if ( fragment_start_pending && !(flags & RN_SPLIT_DISCARD_AT_START) ) {
+        // (Lines discarded at the top of a new page could not carry it.)
+        flags |= RN_LINE_FRAGMENT_START;
+        fragment_start_pending = false;
+    }
     LVRendLineInfo * line = new LVRendLineInfo(starty, endy, flags, current_flow);
     lines.add( line );
     current_flow_empty = false;
@@ -959,8 +965,11 @@ public:
             // these footnotes to be with them (or they could get hidden and skipped).
             // If that's the case, add any delayed footnotes to this empty page, before
             // creating a new page for these lines from another flow.
+            // Do the same if these lines start another DocFragment: keep the footnotes
+            // with their own DocFragment (which is also what partial rendering, laying
+            // out a single DocFragment, can do).
             LVRendLineInfo * line = lines[start_if_new_page];
-            if ( line->flow != prev_page_flow ) {
+            if ( line->flow != prev_page_flow || (line->flags & RN_LINE_FRAGMENT_START) ) {
                 pushDelayedFootnotes();
                 flushCurrentPage(false);
                 // and call us again

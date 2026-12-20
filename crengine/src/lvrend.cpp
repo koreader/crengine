@@ -5117,6 +5117,8 @@ int renderBlockElementLegacy( LVRendPageContext & context, ldomNode * enode, int
 {
     if ( enode->isElement() )
     {
+        if ( enode->getNodeId() == el_DocFragment )
+            context.newFragment(); // for the page splitter to keep footnotes in their DocFragment
         css_style_ref_t style = enode->getStyle();
         bool isFootNoteBody = false;
         lString32 footnoteId;
@@ -7747,6 +7749,8 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int 
     int m = enode->getRendMethod();
     if (m == erm_invisible) // don't render invisible blocks
         return;
+    if ( enode->getNodeId() == el_DocFragment )
+        flow->getPageContext()->newFragment(); // for the page splitter to keep footnotes in their DocFragment
 
     css_style_ref_t style = enode->getStyle();
     lUInt16 nodeElementId = enode->getEffectiveNodeId();
