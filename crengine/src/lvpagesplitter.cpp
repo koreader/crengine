@@ -1479,8 +1479,16 @@ bool LVRendPageInfo::deserialize( SerialBuf & buf )
     return !buf.error();
 }
 
-void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, int next_pages_shift_y)
+void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, int next_pages_shift_y, bool is_last_fragment)
 {
+    if ( is_last_fragment && length() > 0 ) {
+        // The last page may extend past the bottom of the last fragment (with
+        // margins collapsed outside of it): replace all pages up to the end.
+        LVRendPageInfo * last = (*this)[length() - 1];
+        int h_to_end = last->start + last->height - old_y;
+        if ( h_to_end > old_h )
+            old_h = h_to_end;
+    }
     int remove_idx = -1;
     int remove_count = 0;
     int insert_idx = -1;
@@ -1506,8 +1514,9 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
         }
         else if ( pi->start + pi->height > old_y + old_h ) {
             // part of this page after: truncate it
-            pi->start = old_y + old_h;
-            pi->height = pi->start + pi->height - pi->start;
+            int old_end = pi->start + pi->height;
+            pi->start = old_y + old_h + next_pages_shift_y;
+            pi->height = old_end - (old_y + old_h);
             pi->index += added_count - remove_count;
             // printf("%d (%d +%d) truncated\n", pi->index, pi->start, pi->height);
         }
