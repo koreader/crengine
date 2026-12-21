@@ -19261,6 +19261,15 @@ public:
         return true;
     }
 
+    /// actual size of a cache file on disk, or fallback if it can't be queried
+    lUInt32 getActualFileSize( const lString32 & pathname, lUInt32 fallback )
+    {
+        LVStreamRef stream = LVOpenFileStream( pathname.c_str(), LVOM_READ );
+        if ( stream.isNull() )
+            return fallback;
+        return (lUInt32)stream->GetSize();
+    }
+
     // remove all extra files to add new one of specified size
     bool reserve( lvsize_t allocSize )
     {
@@ -19269,6 +19278,9 @@ public:
         lvsize_t dirsize = allocSize;
         for ( int i=0; i<_files.length(); ) {
             if ( LVFileExists( _cacheDir + _files[i]->filename ) ) {
+                // The size stored in the index may be stale (a cache file keeps
+                // growing after it has been created): use the actual one
+                _files[i]->size = getActualFileSize( _cacheDir + _files[i]->filename, _files[i]->size );
                 if ( (i>0 || allocSize>0) && dirsize+_files[i]->size > _maxSize ) {
                     if ( LVDeleteFile( _cacheDir + _files[i]->filename ) ) {
                         _files.erase(i, 1);
@@ -19476,7 +19488,11 @@ public:
         res = LVCreateCompareTestStream(res, stream2);
 #endif
 #endif
-        moveFileToTop( fn, fileSize );
+        // fileSize is the size of the source document, not of this cache file
+        // (which is empty at this point): don't record it in the index, as it
+        // would count against _maxSize and get other cache files evicted.
+        // The real size is refreshed from disk in reserve().
+        moveFileToTop( fn, 0 );
         return res;
     }
 
