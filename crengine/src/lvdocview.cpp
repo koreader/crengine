@@ -5087,7 +5087,8 @@ bool LVDocView::ParseDocument() {
 		CRLog::info("Cannot get document from cache, parsing...");
 	}
 
-	{
+    lString32 error;
+    do {
         ldomDocumentWriter writer(m_doc);
         ldomDocumentWriterFilter writerFilter(m_doc, false,
                 HTML_AUTOCLOSE_TABLE);
@@ -5181,13 +5182,8 @@ bool LVDocView::ParseDocument() {
         // unknown format (never reached)
         if (!parser) {
             setDocFormat( doc_format_none);
-            createDefaultDocument(cs32("ERROR: Unknown document format"),
-                    cs32("Cannot open document"));
-            if (m_callback) {
-                m_callback->OnLoadFileError(
-                        cs32("Unknown document format"));
-            }
-            return false;
+            error = cs32("Unknown document format");
+            break;
         }
 
 		if (m_callback) {
@@ -5205,12 +5201,8 @@ bool LVDocView::ParseDocument() {
 		parser->setProgressCallback(m_callback);
 		if (!parser->Parse()) {
 			delete parser;
-			if (m_callback) {
-                m_callback->OnLoadFileError(cs32("Bad document format"));
-			}
-            createDefaultDocument(cs32("ERROR: Bad document format"),
-                    cs32("Cannot open document"));
-			return false;
+            error = cs32("Bad document format");
+            break;
 		}
 		delete parser;
 		_pos = 0;
@@ -5292,7 +5284,14 @@ bool LVDocView::ParseDocument() {
             m_doc_props->setString(DOC_PROP_SERIES_NAME, seriesName);
             m_doc_props->setString(DOC_PROP_SERIES_NUMBER, seriesNumber);
         }
-	}
+    } while (0);
+    if (!error.empty()) {
+        if (m_callback)
+            m_callback->OnLoadFileError(error);
+        createDefaultDocument(cs32("ERROR: ") + error,
+                cs32("Cannot open document"));
+        return false;
+    }
 	//m_doc->persist();
 
 	m_showCover = !getCoverPageImage().isNull();
