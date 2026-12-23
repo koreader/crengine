@@ -5087,8 +5087,7 @@ bool LVDocView::ParseDocument() {
 		CRLog::info("Cannot get document from cache, parsing...");
 	}
 
-    bool unknown_format = false;
-    bool parse_failed = false;
+    lString32 error;
     do {
         ldomDocumentWriter writer(m_doc);
         ldomDocumentWriterFilter writerFilter(m_doc, false,
@@ -5183,7 +5182,7 @@ bool LVDocView::ParseDocument() {
         // unknown format (never reached)
         if (!parser) {
             setDocFormat( doc_format_none);
-            unknown_format = true;
+            error = cs32("Unknown document format");
             break;
         }
 
@@ -5202,7 +5201,7 @@ bool LVDocView::ParseDocument() {
 		parser->setProgressCallback(m_callback);
 		if (!parser->Parse()) {
 			delete parser;
-            parse_failed = true;
+            error = cs32("Bad document format");
             break;
 		}
 		delete parser;
@@ -5286,20 +5285,10 @@ bool LVDocView::ParseDocument() {
             m_doc_props->setString(DOC_PROP_SERIES_NUMBER, seriesNumber);
         }
     } while (0);
-    if (unknown_format) {
-        createDefaultDocument(cs32("ERROR: Unknown document format"),
-                cs32("Cannot open document"));
-        if (m_callback) {
-            m_callback->OnLoadFileError(
-                    cs32("Unknown document format"));
-        }
-        return false;
-    }
-    if (parse_failed) {
-        if (m_callback) {
-            m_callback->OnLoadFileError(cs32("Bad document format"));
-        }
-        createDefaultDocument(cs32("ERROR: Bad document format"),
+    if (!error.empty()) {
+        if (m_callback)
+            m_callback->OnLoadFileError(error);
+        createDefaultDocument(cs32("ERROR: ") + error,
                 cs32("Cannot open document"));
         return false;
     }
