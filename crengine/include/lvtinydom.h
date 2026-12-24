@@ -1071,7 +1071,7 @@ public:
     /// init render method for this node only (children should already have rend method set)
     void initNodeRendMethod();
     /// init render method for the whole subtree
-    void initNodeRendMethodRecursive();
+    void initNodeRendMethodRecursive( LVHashTable<lUInt32, bool> * skip=NULL );
     /// init render method for the whole subtree
     void initNodeStyleRecursive( LVDocViewCallback * progressCallback );
 
@@ -2751,6 +2751,39 @@ private:
     // mapping of DocFragment node dataIndex to the _doc_rendering_hash that this docFragment is currently rendered for
     LVHashTable<lUInt32, lUInt32> _rendered_fragments;
     LVRendPageList * _doc_pages; // pointer to LVDocView's m_pages
+    // In-page footnotes saved when partially rerendering a DocFragment, to show in other
+    // DocFragments linking to them. Forgotten by updateRenderContext(), like _rendered_fragments.
+    struct PartialFootNote {
+        lString32Collection ids;     // all the ids targetting this footnote
+        struct Line { int start, height, flags; };
+        LVArray<Line> lines;         // with start relative to the footnote node top
+        lString32Collection link_ids; // ids linked from its lines (nested footnotes)...
+        LVArray<int> link_lines;      // ... and the index of the line holding each of them
+        int parent_x;                // absolute x of the parent of the footnote node
+        bool laid_out_alone;         // by layoutFootNotes(), its DocFragment not being rendered
+        PartialFootNote() : parent_x(0), laid_out_alone(false) {}
+    };
+    // mapping of footnote node (with -cr-hint: footnote-inpage) dataIndex to its content
+    LVHashTable<lUInt32, PartialFootNote *, true> _partial_footnotes;
+    // dataIndex of the DocFragments being partially rendered: we may be asked to render others
+    // first (to show their footnotes), which may need the footnotes of these, not yet saved
+    LVHashTable<lUInt32, bool> _rendering_fragments;
+    // mapping of DocFragment node dataIndex to the _doc_rendering_hash it was styled for (once per rendering)
+    LVHashTable<lUInt32, lUInt32> _styled_fragments;
+    // The -cr-hint of nodes not restyled yet are still right: nothing they may depend on (stylesheet,
+    // flags, and page size with @media) has changed since the last full rendering
+    bool _cr_hints_valid;
+    lUInt32 _cr_hints_hash;
+    void styleFragment( ldomNode * fragment );
+    void savePartialFootNotes( LVRendPageContext & context, LVHashTable<lUInt32, bool> * wanted=NULL );
+    void addPartialFootNotes( LVRendPageContext & context, ldomNode * fragment );
+    bool prepareLinkedFootNotes( ldomNode * fragment );
+    bool layoutFootNotes( ldomNode * fragment, LVArray<ldomNode *> & targets );
+public:
+    /// For partial rerendering: the nodes to draw (each with DrawDocument()), and the doc_x/doc_y for
+    /// them, to draw a page footnote located in the node 'node_index' ('start' relative to its top)
+    bool getFootNoteDrawPosition( lUInt32 node_index, int start, LVArray<ldomNode *> & draw_nodes, int & doc_x, int & doc_y );
+private:
 #endif
 
     lString32 _docStylesheetFileName;
@@ -2975,6 +3008,9 @@ public:
         return rerendering_delayed;
     }
     bool partialRender( ldomNode * node );
+    /// Partially rerender (if needed) the DocFragment holding the absolute y 'y', or ending
+    /// just before it (ie. for a page with only footnotes, at the bottom of a DocFragment)
+    bool partialRenderAt( int y );
 #endif
     /// create xpointer from pointer string
     ldomXPointer createXPointer( const lString32 & xPointerStr );
