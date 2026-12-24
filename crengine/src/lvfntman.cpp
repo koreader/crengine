@@ -1637,15 +1637,10 @@ struct LVCharPosInfo
 
 inline lUInt32 getHash( const struct LVCharTriplet& triplet )
 {
-    // lUInt32 hash = (((
-    //       getHash((lUInt32)triplet.Char) )*31
-    //     + getHash((lUInt32)triplet.prevChar) )*31
-    //     + getHash((lUInt32)triplet.nextChar) );
-    // Probably less expensive:
-    lUInt32 hash = getHash( (lUInt64)triplet.Char
-                        + (((lUInt64)triplet.prevChar)<<16)
-                        + (((lUInt64)triplet.nextChar)<<32) );
-    return hash;
+    lUInt32 h = (lUInt32)triplet.prevChar * 2654435761u;
+    h = (h ^ (lUInt32)triplet.Char) * 2654435761u;
+    h = (h ^ (lUInt32)triplet.nextChar) * 2654435761u;
+    return h ^ (h >> 16);
 }
 #endif
 
