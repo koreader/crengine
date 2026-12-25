@@ -4756,7 +4756,15 @@ static void writeNodeEx( LVStream * stream, ldomNode * node, lString32Collection
             if (attr) {
                 lString8 attrName( UnicodeToUtf8(node->getDocument()->getAttrName(attr->id)) );
                 lString8 nsName( UnicodeToUtf8(node->getDocument()->getNsName(attr->nsid)) );
-                lString8 attrValue( UnicodeToUtf8(node->getDocument()->getAttrValue(attr->index)) );
+                lString32 attrValue32( node->getDocument()->getAttrValue(attr->index) );
+                if ( ! WNEFLAG(TEXT_UNESCAPED) ) {
+                    while ( attrValue32.replace( cs32("&"), cs32(U"\xFFFF") ) ) ;
+                    while ( attrValue32.replace( cs32(U"\xFFFF"), cs32("&amp;") ) ) ;
+                    while ( attrValue32.replace( cs32("<"), cs32("&lt;") ) ) ;
+                    while ( attrValue32.replace( cs32(">"), cs32("&gt;") ) ) ;
+                    while ( attrValue32.replace( cs32("\""), cs32("&quot;") ) ) ;
+                }
+                lString8 attrValue( UnicodeToUtf8(attrValue32) );
                 if ( WNEFLAG(SHOW_MISC_INFO) && has_styles_set ) {
                     if ( node->getNodeId() == el_pseudoElem && (attr->id == attr_Before || attr->id == attr_After) ) {
                         // Show the rendered content as the otherwise empty Before/After attribute value
