@@ -456,6 +456,7 @@ public:
     bool m_has_bidi; // true when Bidi (or pure RTL) detected
     bool m_para_dir_is_rtl; // boolean shortcut of m_para_bidi_type
     bool m_has_cjk; // true when some CJK met
+    bool m_single_plain_src; // single non-object text node without tabs or ignorables
     int  m_cjk_prev_line_added_space_div; // Used with CJK justified lines, to
     int  m_cjk_prev_line_added_space_mod; // apply same spacing on last line.
     lUInt32 m_formatted_initial_letter_id;
@@ -520,6 +521,7 @@ public:
         m_initial_letter_exclusion.start_y = 0;
         m_initial_letter_exclusion.end_y = 0;
         m_has_cjk = false;
+        m_single_plain_src = false;
         m_cjk_prev_line_added_space_div = 0;
         m_cjk_prev_line_added_space_mod = 0;
         m_specified_para_dir = REND_DIRECTION_UNSET;
@@ -1212,6 +1214,7 @@ public:
         #endif
 
         m_has_bidi = false; // will be set if fribidi detects it is bidirectional text
+        m_single_plain_src = (end - start == 1) && !(m_pbuffer->srctext[start].flags & LTEXT_SRC_IS_OBJECT);
         m_para_dir_is_rtl = false;
         #if (USE_FRIBIDI==1)
         bool has_rtl = false; // if no RTL char, no need for expensive bidi processing
@@ -1536,7 +1539,9 @@ public:
                         if ( c <= 0x001F ) {
                             // Let \t \n \r be (they might have already been
                             // expanded to spaces, converted or skipped)
-                            if ( c != 0x000A && c!= 0x000D && c!= 0x0009 )
+                            if ( c == 0x0009 )
+                                m_single_plain_src = false;
+                            else if ( c != 0x000A && c != 0x000D )
                                 is_to_ignore = true; // 0000>001F except those above
                         }
                         else if ( c >= 0x007F ) {
@@ -1552,6 +1557,7 @@ public:
                     // like UNICODE_NO_BREAK_SPACE should not collapse).
                     bool is_space = (c == ' ');
                     if ( is_to_ignore ) {
+                        m_single_plain_src = false;
                         m_flags[pos] = LCHAR_IS_TO_IGNORE;
                         // Don't update any space related state when meeting an ignorable
                     }
@@ -2043,9 +2049,19 @@ public:
             hb_unicode_funcs_t* _hb_unicode_funcs = hb_unicode_funcs_get_default();
             bool prevSpecificScriptIsCursive = false;
         #endif
+        bool fast_scan = m_single_plain_src && !m_has_bidi;
+        #if (USE_HARFBUZZ==1)
+        if ( usingHarfbuzz )
+            fast_scan = false;
+        #endif
         int first_word_len = 0; // set to -1 when done with it (only used to check
                                 // for single char first word, see below)
         for ( i=0; i<=m_length; i++ ) {
+            if ( fast_scan && i > start && i < m_length ) {
+                i = start + MAX_TEXT_CHUNK_SIZE;
+                if ( i > m_length )
+                    i = m_length;
+            }
             LVFont * newFont = NULL;
             lInt16 newLetterSpacing = 0;
             src_text_fragment_t * newSrc = NULL;
