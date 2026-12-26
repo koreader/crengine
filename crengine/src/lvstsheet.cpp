@@ -1043,9 +1043,20 @@ static bool match_nth_value( const lString32 value, int n)
 // Note that we can't cache the value 0: a field with value 0 means
 // it has not yet been cached (we could tweak it before caching if
 // storing 0 is needed).
+static bool can_cache_node_checked_property( const ldomNode * node, bool allow_cache )
+{
+    if ( !allow_cache ) // (check put in here to keep calling code simpler)
+        return false;
+#if BUILD_LITE!=1
+    if ( node->getNodeId() == el_DocFragment && node->getDocument()->isPartialRerenderingEnabled() )
+        return false; // don't clobber DocFragment rects needed by partial rerendering
+#endif
+    return true;
+}
+
 static void cache_node_checked_property( const ldomNode * node, int property, int value, bool allow_cache )
 {
-    if ( !allow_cache) // (check put in here to keep calling code simpler)
+    if ( !can_cache_node_checked_property(node, allow_cache) )
         return;
     RenderRectAccessor fmt( (ldomNode*)node );
     if ( !RENDER_RECT_HAS_FLAG(fmt, TEMP_USED_AS_CSS_CHECK_CACHE) ) {
@@ -1095,7 +1106,7 @@ static void cache_node_checked_property( const ldomNode * node, int property, in
 
 static bool get_cached_node_checked_property( const ldomNode * node, int property, int & value, bool allow_cache )
 {
-    if ( !allow_cache) // (check put in here to keep calling code simpler)
+    if ( !can_cache_node_checked_property(node, allow_cache) )
         return false;
     RenderRectAccessor fmt( (ldomNode*)node );
     if ( !RENDER_RECT_HAS_FLAG(fmt, TEMP_USED_AS_CSS_CHECK_CACHE) )
@@ -7198,7 +7209,7 @@ bool LVCssSelectorRule::check( const ldomNode * & node, bool allow_cache ) const
                     LVCssSelector * selector = getSubSelectors().get();
                     while ( selector ) {
                         const ldomNode * n = node; // We don't want to update 'node'
-                        if ( selector->check(n) ) {
+                        if ( selector->check(n, allow_cache) ) {
                             if ( _attrid == csspc_not ) {
                                 // :not() : any match is enough to fail
                                 return false;
