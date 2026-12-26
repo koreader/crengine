@@ -1637,6 +1637,8 @@ struct LVCharPosInfo
 
 inline lUInt32 getHash( const struct LVCharTriplet& triplet )
 {
+    // LVHashTable sizes are powers of two, so the low bits must depend on all
+    // three characters; fold the upper bits down to avoid bucket collisions.
     lUInt32 h = (lUInt32)triplet.prevChar * 2654435761u;
     h = (h ^ (lUInt32)triplet.Char) * 2654435761u;
     h = (h ^ (lUInt32)triplet.nextChar) * 2654435761u;
