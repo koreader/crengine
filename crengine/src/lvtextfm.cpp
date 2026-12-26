@@ -3737,6 +3737,28 @@ public:
             lastSrc = m_srcs[start];
         }
 
+        if ( light_formatting && !lineIsBidi && start < end
+                && lastSrc == m_srcs[end - 1]
+                && !(lastSrc->flags & (LTEXT_SRC_IS_OBJECT | LTEXT_IS_LINK | LTEXT_VALIGN_MASK))
+                && lastSrc->valign_dy == 0
+                && !(m_flags[start] & (LCHAR_IS_COLLAPSED_SPACE | LCHAR_IS_TO_IGNORE)) ) {
+            LVFont * font = (LVFont *)lastSrc->t.font;
+            int top_to_baseline = font->getBaseline() + (lastSrc->interval - font->getHeight()) / 2;
+            if ( ((lastSrc->flags & LTEXT_STRUT_CONFINED) && m_allow_strut_confining)
+                    || (top_to_baseline <= frmline->baseline
+                        && frmline->baseline + (lastSrc->interval - top_to_baseline) <= frmline->height) ) {
+                m_y += frmline->height;
+                m_pbuffer->height = m_y;
+                checkOngoingFloat();
+                positionDelayedFloats();
+                #if (USE_FRIBIDI==1)
+                if ( restore_last_width )
+                    m_widths[end-1] = last_width_to_restore;
+                #endif
+                return;
+            }
+        }
+
         // Some words vertical-align positioning might need to be fixed
         // only once the whole line has been laid out
         bool delayed_valign_computation = false;
@@ -4231,6 +4253,7 @@ public:
                     // Below this are stuff that could be skipped if light_formatting
                     // (We need bidi and the above adjustment only to get correctly ordered
                     // in-page footnotes links.)
+                    if ( !light_formatting ) {
 
                     // For Harfbuzz, which may shape differently words at start or end of paragraph.
                     // todo: this is probably wrong if some multi bidi levels re-ordering has been done
@@ -4745,6 +4768,7 @@ public:
                     // printf("addLine - word(%d, %d) x=%d (%d..%d)[%d>%d %x] |%s|\n", wstart, i,
                     //      frmline->width, wstart>0 ? m_widths[wstart-1] : 0, m_widths[i-1], word->width,
                     //      word->min_width, word->flags, LCSTR(lString32(m_text+wstart, i-wstart)));
+                    } // !light_formatting
                 }
 
                 // Word added: adjust frmline height and baseline to account for this word
@@ -4800,7 +4824,8 @@ public:
                     }
                 }
 
-                frmline->width += word->width;
+                if ( !light_formatting )
+                    frmline->width += word->width;
                 firstWord = false;
 
                 lastSrc = newSrc;
