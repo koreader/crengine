@@ -4300,12 +4300,18 @@ class LVBlockWriteStream : public LVNamedStream
 #if TRACE_BLOCK_WRITE_STREAM
             CRLog::trace("WRITE BLOCK %x (%x, %x)", (int)block->block_start, (int)block->modified_start, (int)(block->modified_end-block->modified_start));
 #endif
-            _baseStream->SetPos( block->modified_start );
+            if ( _baseStream->SetPos( block->modified_start ) != block->modified_start ) {
+                block->modified_end = block->modified_start = (lvpos_t)-1;
+                return LVERR_FAIL;
+            }
             if (block->modified_end > _size) {
                 block->modified_end = block->block_end;
             }
-            lvpos_t bytesWritten = 0;
-            lverror_t res = _baseStream->Write( block->buf + (block->modified_start-block->block_start), block->modified_end-block->modified_start, &bytesWritten );
+            lvsize_t toWrite = block->modified_end - block->modified_start;
+            lvsize_t bytesWritten = 0;
+            lverror_t res = _baseStream->Write( block->buf + (block->modified_start-block->block_start), toWrite, &bytesWritten );
+            if ( res==LVERR_OK && bytesWritten!=toWrite )
+                res = LVERR_FAIL;
             if ( res==LVERR_OK ) {
                 if (_size < block->modified_end)
                     _size = block->modified_end;
@@ -4384,10 +4390,12 @@ class LVBlockWriteStream : public LVNamedStream
                     dumpBlocks("before remove last");
                     CRLog::trace("dropping block %x (%x, %x)", (int)p->next->block_start, (int)p->next->modified_start, (int)(p->next->modified_end-p->next->modified_start));
 #endif
-                    writeBlock( p->next );
+                    lverror_t res = writeBlock( p->next );
                     delete p->next;
                     _count--;
                     p->next = NULL;
+                    if ( res!=LVERR_OK )
+                        return res;
 #if TRACE_BLOCK_WRITE_STREAM
                     dumpBlocks("after remove last");
 #endif
@@ -4440,12 +4448,13 @@ public:
             if (!sync && timeout.expired()) {
                 //CRLog::trace("LVBlockWriteStream::flush - timeout expired");
                 _firstBlock = p;
-                return LVERR_OK;
+                return res;
             }
 
         }
         _firstBlock = NULL;
-        _baseStream->Flush( sync );
+        if ( _baseStream->Flush( sync ) != LVERR_OK )
+            res = LVERR_FAIL;
         return res;
     }
 
@@ -4559,7 +4568,9 @@ public:
                     // Workaround to exclude fatal error in ldomTextStorageChunk::ensureUnpacked()
                     // Write cached data to a file stream if the required read block is larger than the rest of the file.
                     // This is a very rare case.
-                    Flush(true);
+                    res = Flush(true);
+                    if ( res!=LVERR_OK )
+                        break;
                 }
 #if TRACE_BLOCK_WRITE_STREAM
                 CRLog::trace("direct reading from stream (%x, %x)", (int)_pos, (int)blockSpaceLeft);
