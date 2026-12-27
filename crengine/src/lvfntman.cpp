@@ -3216,7 +3216,8 @@ public:
             int fractional_positioning_granularity = getFractionalGlyphPositioningGranularity();
             bool use_fractional_positioning = fractional_positioning_granularity > 1;
             lInt32 cur_width_64 = 0;
-            for (int t = 0; t < len; t++) {
+            int t;
+            for (t = 0; t < len; t++) {
                 #ifdef DEBUG_MEASURE_TEXT
                     printf("MTHB t%d (=%x) ", t, text[t]);
                 #endif
@@ -3381,7 +3382,7 @@ public:
 
             // Process .notdef glyphs at end of text (same logic as above)
             if ( t_notdef_start >= 0 ) {
-                t_notdef_end = len;
+                t_notdef_end = t < len ? t + 1 : len; // not past where we stopped at max_width
                 if ( has_fallback_font ) {
                     #ifdef DEBUG_MEASURE_TEXT
                         printf("[...]\nMTHB ### measuring past failures at EOT with fallback font %d>%d\n",
