@@ -4474,24 +4474,18 @@ public:
 
     virtual lverror_t Seek( lvoffset_t offset, lvseek_origin_t origin, lvpos_t * pNewPos )
     {
+        lvoffset_t newpos = offset;
         if ( origin==LVSEEK_CUR ) {
-            origin = LVSEEK_SET;
-            offset = _pos + offset;
+            newpos = (lvoffset_t)_pos + offset;
         } else if ( origin==LVSEEK_END ) {
-            origin = LVSEEK_SET;
-            offset = _size + offset;
+            newpos = (lvoffset_t)_size + offset;
         }
-
-        lvpos_t newpos = 0;
-        lverror_t res = _baseStream->Seek(offset, origin, &newpos);
-        if ( res==LVERR_OK ) {
-            if ( pNewPos )
-                *pNewPos = newpos;
-            _pos = newpos;
-        } else {
-            CRLog::error("baseStream->Seek(%d,%x) failed: %d", (int)origin, (int)offset, (int)res);
-        }
-        return res;
+        if ( newpos < 0 )
+            return LVERR_FAIL;
+        _pos = (lvpos_t)newpos;
+        if ( pNewPos )
+            *pNewPos = _pos;
+        return LVERR_OK;
     }
 
     virtual lverror_t Tell( lvpos_t * pPos )
@@ -4502,11 +4496,8 @@ public:
     //virtual lverror_t   SetPos(lvpos_t p)
     virtual lvpos_t   SetPos(lvpos_t p)
     {
-        lvpos_t res = _baseStream->SetPos(p);
-        _pos = _baseStream->GetPos();
-//                if ( _size<_pos )
-//                    _size = _pos;
-        return res;
+        _pos = p;
+        return _pos;
     }
     virtual lvpos_t   GetPos()
     {
