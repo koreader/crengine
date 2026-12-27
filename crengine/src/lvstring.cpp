@@ -1605,6 +1605,7 @@ void lString32HashedCollection::clearHash()
         free( hash );
     }
     hash = NULL;
+    hashSize = 0;
 }
 
 lString32HashedCollection::lString32HashedCollection( lUInt32 hash_size )

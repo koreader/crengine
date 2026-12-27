@@ -77,6 +77,28 @@ public:
 
     void Clear();
 
+    void swap( LDOMNameIdMap & other )
+    {
+        LDOMNameIdMapItem ** tmpById = m_by_id;
+        m_by_id = other.m_by_id;
+        other.m_by_id = tmpById;
+        LDOMNameIdMapItem ** tmpByName = m_by_name;
+        m_by_name = other.m_by_name;
+        other.m_by_name = tmpByName;
+        lUInt16 tmpCount = m_count;
+        m_count = other.m_count;
+        other.m_count = tmpCount;
+        lUInt16 tmpSize = m_size;
+        m_size = other.m_size;
+        other.m_size = tmpSize;
+        bool tmpSorted = m_sorted;
+        m_sorted = other.m_sorted;
+        other.m_sorted = tmpSorted;
+        bool tmpChanged = m_changed;
+        m_changed = other.m_changed;
+        other.m_changed = tmpChanged;
+    }
+
     void AddItem( lUInt16 id, const lString32 & value, const css_elem_def_props_t * data );
 
     void AddItem( LDOMNameIdMapItem * item );

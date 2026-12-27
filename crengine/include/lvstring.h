@@ -1069,6 +1069,7 @@ public:
     ~lString32HashedCollection();
     int add( const lChar32 * s );
     int find( const lChar32 * s );
+    void clear() { clearHash(); lString32Collection::clear(); }
 };
 
 /// returns true if two wide strings are equal

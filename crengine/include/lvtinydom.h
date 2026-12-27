@@ -364,6 +364,7 @@ class ldomBlobCache
 public:
     ldomBlobCache();
     void setCacheFile( CacheFile * cacheFile );
+    void clear();
     ContinuousOperationResult saveToCache(CRTimerUtil & timeout);
     bool addBlob( const lUInt8 * data, int size, lString32 name );
     LVStreamRef getBlob( lString32 name );
@@ -393,6 +394,7 @@ public:
     bool load();
     /// sets cache file
     void setCache( CacheFile * cache );
+    void clear();
     /// checks buffer sizes, compacts most unused chunks
     void compact( lUInt32 reservedSpace, const ldomTextStorageChunk* excludedChunk = NULL );
     lUInt32 getUncompressedSize() { return _uncompressedSize; }
@@ -631,6 +633,8 @@ protected:
     void clearNodeStyle( lUInt32 dataIndex );
     virtual void resetNodeNumberingProps() { }
 #endif
+
+    void clearNodes();
 
     /// creates empty collection
     tinyNodeCollection();
@@ -2509,7 +2513,18 @@ public:
         addChild( item );
         return item;
     }
-    void clear() { _children.clear(); }
+    void clear() {
+        _children.clear();
+        if ( !_parent ) {
+            _level = 0;
+            _index = 0;
+            _page = 0;
+            _percent = 0;
+            _name.clear();
+            _path.clear();
+            _position.clear();
+        }
+    }
     // root node constructor
     LVTocItem( ldomDocument * doc ) : _parent(NULL), _doc(doc), _level(0), _index(0), _page(0) { }
     ~LVTocItem() { clear(); }

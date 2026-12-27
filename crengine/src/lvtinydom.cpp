@@ -1729,6 +1729,13 @@ void ldomBlobCache::setCacheFile( CacheFile * cacheFile )
         saveToCache(infinite);
 }
 
+void ldomBlobCache::clear()
+{
+    _list.clear();
+    _cacheFile = NULL;
+    _changed = false;
+}
+
 bool ldomBlobCache::addBlob( const lUInt8 * data, int size, lString32 name )
 {
     CRLog::debug("ldomBlobCache::addBlob( %s, size=%d, [%02x,%02x,%02x,%02x] )", LCSTR(name), size, data[0], data[1], data[2], data[3]);
@@ -2964,12 +2971,8 @@ void tinyNodeCollection::recycleTinyNode( lUInt32 index )
     _nodeStyleHash = 0;
 }
 
-tinyNodeCollection::~tinyNodeCollection()
+void tinyNodeCollection::clearNodes()
 {
-#if BUILD_LITE!=1
-    if ( _cacheFile )
-        delete _cacheFile;
-#endif
     // clear all elem parts
     for ( int partindex = 0; partindex<=(_elemCount>>TNC_PART_SHIFT); partindex++ ) {
         ldomNode * part = _elemList[partindex];
@@ -2992,6 +2995,21 @@ tinyNodeCollection::~tinyNodeCollection()
             _textList[partindex] = NULL;
         }
     }
+    _elemCount = 0;
+    _elemNextFree = 0;
+    _textCount = 0;
+    _textNextFree = 0;
+    _tinyElementCount = 0;
+    _itemCount = 0;
+}
+
+tinyNodeCollection::~tinyNodeCollection()
+{
+#if BUILD_LITE!=1
+    if ( _cacheFile )
+        delete _cacheFile;
+#endif
+    clearNodes();
     // document unregistered in ldomDocument destructor
 }
 
@@ -3153,6 +3171,16 @@ ldomTextStorageChunk * ldomDataStorageManager::getChunk( lUInt32 address )
 void ldomDataStorageManager::setCache( CacheFile * cache )
 {
     _cache = cache;
+}
+
+void ldomDataStorageManager::clear()
+{
+    _recentChunk = NULL;
+    _activeChunk = NULL;
+    _chunks.clear();
+    _cache = NULL;
+    _uncompressedSize = 0;
+    _maxSizeReachedWarned = false;
 }
 
 /// type
@@ -5964,11 +5992,18 @@ bool lxmlDocBase::deserializeMaps( SerialBuf & buf )
 {
     if ( buf.error() )
         return false;
+    LDOMNameIdMap elemMap(MAX_ELEMENT_TYPE_ID);
+    LDOMNameIdMap attrMap(MAX_ATTRIBUTE_TYPE_ID);
+    LDOMNameIdMap nsMap(MAX_NAMESPACE_TYPE_ID);
+    lUInt16 nextElemId = UNKNOWN_ELEMENT_TYPE_ID;
+    lUInt16 nextAttrId = UNKNOWN_ATTRIBUTE_TYPE_ID;
+    lUInt16 nextNsId = UNKNOWN_NAMESPACE_TYPE_ID;
+
     int pos = buf.pos();
     buf.checkMagic( id_map_list_magic );
     buf.checkMagic( elem_id_map_magic );
-    _elementNameTable.deserialize( buf );
-    buf >> _nextUnknownElementId; // Next Id for unknown element
+    elemMap.deserialize( buf );
+    buf >> nextElemId; // Next Id for unknown element
 
     if ( buf.error() ) {
         CRLog::error("Error while deserialization of Element ID map");
@@ -5976,8 +6011,8 @@ bool lxmlDocBase::deserializeMaps( SerialBuf & buf )
     }
 
     buf.checkMagic( attr_id_map_magic );
-    _attrNameTable.deserialize( buf );
-    buf >> _nextUnknownAttrId;    // Next Id for unknown attribute
+    attrMap.deserialize( buf );
+    buf >> nextAttrId;    // Next Id for unknown attribute
 
     if ( buf.error() ) {
         CRLog::error("Error while deserialization of Attr ID map");
@@ -5986,8 +6021,8 @@ bool lxmlDocBase::deserializeMaps( SerialBuf & buf )
 
 
     buf.checkMagic( ns_id_map_magic );
-    _nsNameTable.deserialize( buf );
-    buf >> _nextUnknownNsId;      // Next Id for unknown namespace
+    nsMap.deserialize( buf );
+    buf >> nextNsId;      // Next Id for unknown namespace
 
     if ( buf.error() ) {
         CRLog::error("Error while deserialization of NS ID map");
@@ -6034,7 +6069,18 @@ bool lxmlDocBase::deserializeMaps( SerialBuf & buf )
 
     buf.checkCRC( buf.pos() - pos );
 
-    return !buf.error();
+    if ( buf.error() )
+        return false;
+
+    _elementNameTable.swap( elemMap );
+    _attrNameTable.swap( attrMap );
+    _nsNameTable.swap( nsMap );
+    _nextUnknownElementId = nextElemId;
+    _nextUnknownAttrId = nextAttrId;
+    _nextUnknownNsId = nextNsId;
+    _idAttrId = _attrNameTable.idByName("id");
+    _nameAttrId = _attrNameTable.idByName("name");
+    return true;
 }
 #endif
 
@@ -18238,12 +18284,53 @@ void ldomDocument::clear()
 #if BUILD_LITE!=1
     clearRendBlockCache();
     _rendered = false;
+    _just_rendered_from_cache = false;
+    _toc_from_cache_valid = false;
+    _doc_rendering_hash = 0;
+    _rendered_fragments.clear();
+    resetNodeNumberingProps();
     _urlImageMap.clear();
     _fontList.clear();
+    _fonts.clear();
+    _styles.clear();
+    _fontMap.clear();
     fontMan->UnregisterDocumentFonts(_docIndex);
 #endif
-    //TODO: implement clear
-    //_elemStorage.
+    clearNodes();
+    _textStorage.clear();
+    _elemStorage.clear();
+    _rectStorage.clear();
+    _styleStorage.clear();
+    _blobCache.clear();
+#if BUILD_LITE!=1
+    if ( _cacheFile ) {
+        delete _cacheFile;
+        _cacheFile = NULL;
+    }
+    _cacheFileStale = true;
+    _cacheFileLeaveAsDirty = false;
+    _mapped = false;
+    _maperror = false;
+    _mapSavingStage = 0;
+    _nodeStyleHash = 0;
+    _nodeDisplayStyleHash = NODE_DISPLAY_STYLE_HASH_UNINITIALIZED;
+    _nodeDisplayStyleHashInitial = NODE_DISPLAY_STYLE_HASH_UNINITIALIZED;
+    _nodeStylesInvalidIfLoadingReasons = 0;
+    _boxingWishedButPreventedByCache = false;
+    _hdr = DocFileHeader();
+    _pagesData.reset();
+#endif
+    _attrValueTable.clear();
+    _idNodeMap.clear();
+    m_toc.clear();
+    m_pagemap.clear();
+    m_pagemap._valid_for_visible_page_numbers = 0;
+    m_pagemap._chars_per_synthetic_page = 0;
+    m_pagemap._is_document_provided = false;
+    m_pagemap._has_document_provided = false;
+    m_pagemap._source.clear();
+    ldomNode * node = allocTinyElement(NULL, 0, 0);
+    node->persist();
 }
 
 #if BUILD_LITE!=1
@@ -18252,7 +18339,6 @@ bool ldomDocument::openFromCache( CacheLoadingCallback * formatCallback, LVDocVi
     setCacheFileStale(true);
     if ( !openCacheFile() ) {
         CRLog::info("Cannot open document from cache. Need to read fully");
-        clear();
         return false;
     }
     if ( !loadCacheFileContent(formatCallback, progressCallback) ) {
@@ -18284,6 +18370,10 @@ bool ldomDocument::loadCacheFileContent(CacheLoadingCallback * formatCallback, L
 {
 
     CRLog::trace("ldomDocument::loadCacheFileContent()");
+    CRPropRef props = LVCreatePropsContainer();
+    SerialBuf idbuf(0, true);
+    SerialBuf pagebuf(0, true);
+    DocFileHeader h = {};
     {
         if (progressCallback) progressCallback->OnLoadFileProgress(5);
         SerialBuf propsbuf(0, true);
@@ -18291,51 +18381,33 @@ bool ldomDocument::loadCacheFileContent(CacheLoadingCallback * formatCallback, L
             CRLog::error("Error while reading props data");
             return false;
         }
-        getProps()->deserialize( propsbuf );
+        props->deserialize( propsbuf );
         if ( propsbuf.error() ) {
             CRLog::error("Cannot decode property table for document");
             return false;
         }
 
-        if ( formatCallback ) {
-            int fmt = getProps()->getIntDef(DOC_PROP_FILE_FORMAT_ID,
-                    doc_format_fb2);
-            if (fmt < doc_format_fb2 || fmt > doc_format_max)
-                fmt = doc_format_fb2;
-            // notify about format detection, to allow setting format-specific CSS
-            formatCallback->OnCacheFileFormatDetected((doc_format_t)fmt);
-        }
-
         if (progressCallback) progressCallback->OnLoadFileProgress(10);
         CRLog::trace("ldomDocument::loadCacheFileContent() - ID data");
-        SerialBuf idbuf(0, true);
         if ( !_cacheFile->read( CBT_MAPS_DATA, idbuf ) ) {
             CRLog::error("Error while reading Id data");
-            return false;
-        }
-        deserializeMaps( idbuf );
-        if ( idbuf.error() ) {
-            CRLog::error("Cannot decode ID table for document");
             return false;
         }
 
         if (progressCallback) progressCallback->OnLoadFileProgress(15);
         CRLog::trace("ldomDocument::loadCacheFileContent() - page data");
-        SerialBuf pagebuf(0, true);
         if ( !_cacheFile->read( CBT_PAGE_DATA, pagebuf ) ) {
             CRLog::error("Error while reading pages data");
             return false;
         }
-        pagebuf.swap( _pagesData );
-        _pagesData.setPos( 0 );
+        pagebuf.setPos( 0 );
         LVRendPageList pages;
-        pages.deserialize(_pagesData);
-        if ( _pagesData.error() ) {
+        pages.deserialize( pagebuf );
+        if ( pagebuf.error() ) {
             CRLog::error("Page data deserialization is failed");
             return false;
         }
         CRLog::info("%d pages read from cache file", pages.length());
-        //_pagesData.setPos( 0 );
 
         if (progressCallback) progressCallback->OnLoadFileProgress(20);
         CRLog::trace("ldomDocument::loadCacheFileContent() - embedded font data");
@@ -18349,11 +18421,9 @@ bool ldomDocument::loadCacheFileContent(CacheLoadingCallback * formatCallback, L
                 CRLog::error("Error while parsing font data");
                 return false;
             }
-            registerEmbeddedFonts();
         }
 
         if (progressCallback) progressCallback->OnLoadFileProgress(25);
-        DocFileHeader h = {};
         SerialBuf hdrbuf(0,true);
         if ( !_cacheFile->read( CBT_REND_PARAMS, hdrbuf ) ) {
             CRLog::error("Error while reading header data");
@@ -18362,9 +18432,6 @@ bool ldomDocument::loadCacheFileContent(CacheLoadingCallback * formatCallback, L
             CRLog::error("Header data deserialization is failed");
             return false;
         }
-        _hdr = h;
-        CRLog::info("Loaded render properties: styleHash=%x, stylesheetHash=%x, docflags=%x, width=%x, height=%x, nodeDisplayStyleHash=%x",
-                _hdr.render_style_hash, _hdr.stylesheet_hash, _hdr.render_docflags, _hdr.render_dx, _hdr.render_dy, _hdr.node_displaystyle_hash);
     }
 
     if (progressCallback) progressCallback->OnLoadFileProgress(30);
@@ -18424,6 +18491,26 @@ bool ldomDocument::loadCacheFileContent(CacheLoadingCallback * formatCallback, L
         }
     }
 
+    if ( !deserializeMaps( idbuf ) ) {
+        CRLog::error("Cannot decode ID table for document");
+        return false;
+    }
+
+    // All fallible reads succeeded; commit staged metadata and notify callbacks.
+    getProps()->set( props );
+    pagebuf.swap( _pagesData );
+    _hdr = h;
+    CRLog::info("Loaded render properties: styleHash=%x, stylesheetHash=%x, docflags=%x, width=%x, height=%x, nodeDisplayStyleHash=%x",
+            _hdr.render_style_hash, _hdr.stylesheet_hash, _hdr.render_docflags, _hdr.render_dx, _hdr.render_dy, _hdr.node_displaystyle_hash);
+    registerEmbeddedFonts();
+    if ( formatCallback ) {
+        int fmt = getProps()->getIntDef(DOC_PROP_FILE_FORMAT_ID,
+                doc_format_fb2);
+        if (fmt < doc_format_fb2 || fmt > doc_format_max)
+            fmt = doc_format_fb2;
+        // notify about format detection, to allow setting format-specific CSS
+        formatCallback->OnCacheFileFormatDetected((doc_format_t)fmt);
+    }
 
     if (progressCallback) progressCallback->OnLoadFileProgress(90);
     if ( loadStylesData() ) {
