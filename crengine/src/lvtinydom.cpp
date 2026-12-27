@@ -19534,8 +19534,11 @@ public:
                 return stream;
             }
         }
-        if ( findFileIndex( pathname ) >= 0 )
+        int idx = findFileIndex( fn );
+        if ( idx >= 0 ) {
             LVDeleteFile( pathname );
+            _files.erase( idx, 1 );
+        }
         reserve( fileSize/10 );
         //res = LVMapFileStream( (_cacheDir+fn).c_str(), LVOM_APPEND, fileSize );
         LVDeleteFile( pathname ); // try to delete, ignore errors
