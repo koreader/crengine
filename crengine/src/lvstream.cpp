@@ -4230,7 +4230,7 @@ class LVBlockWriteStream : public LVNamedStream
             }
             for (unsigned i = 0; i < len; i++ ) {
                 lUInt8 ch1 = buf[offset+i];
-                if ( pos+i>block_end || ch1!=ptr[i] ) {
+                if ( pos+i>=block_end || ch1!=ptr[i] ) {
                     buf[offset+i] = ptr[i];
                     if ( modified_start==(lvpos_t)-1 ) {
                         modified_start = pos + i;
@@ -4240,9 +4240,9 @@ class LVBlockWriteStream : public LVNamedStream
                             modified_start = pos+i;
                         if ( modified_end<pos+i+1)
                             modified_end = pos+i+1;
-                        if ( block_end<pos+i+1)
-                            block_end = pos+i+1;
                     }
+                    if ( block_end<pos+i+1 )
+                        block_end = pos+i+1;
                 }
             }
 
