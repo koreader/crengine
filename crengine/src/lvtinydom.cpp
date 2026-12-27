@@ -719,18 +719,19 @@ bool CacheFile::setDirtyFlag( bool dirty )
         return false;
     if ( !dirty ) {
         CRLog::info("CacheFile::clearing Dirty flag");
-        _stream->Flush(true);
+        if ( _stream->Flush(true) != LVERR_OK )
+            return false;
     } else {
         CRLog::info("CacheFile::setting Dirty flag");
     }
-    _dirty = dirty;
-    SimpleCacheFileHeader hdr(_dirty?1:0, _domVersion);
+    SimpleCacheFileHeader hdr(dirty?1:0, _domVersion);
     _stream->SetPos(0);
     lvsize_t bytesWritten = 0;
-    _stream->Write(&hdr, sizeof(hdr), &bytesWritten );
-    if ( bytesWritten!=sizeof(hdr) )
+    if ( _stream->Write(&hdr, sizeof(hdr), &bytesWritten ) != LVERR_OK || bytesWritten!=sizeof(hdr) )
         return false;
-    _stream->Flush(true);
+    if ( _stream->Flush(true) != LVERR_OK )
+        return false;
+    _dirty = dirty;
     //CRLog::trace("setDirtyFlag : hdr is saved with Dirty flag = %d", hdr._dirty);
     return true;
 }
@@ -758,9 +759,10 @@ bool CacheFile::flush( bool clearDirtyFlag, CRTimerUtil & maxTime )
         //setDirtyFlag(true);
         if ( !writeIndex() )
             return false;
-        setDirtyFlag(false);
+        if ( _dirty && !setDirtyFlag(false) )
+            return false;
     } else {
-        _stream->Flush(false, maxTime);
+        return _stream->Flush(false, maxTime) == LVERR_OK;
         //CRLog::trace("CacheFile->flush() took %d ms ", (int)timer.elapsed());
     }
     return true;
@@ -819,8 +821,10 @@ bool CacheFile::readIndex()
     bytesRead = 0;
     lvsize_t  sz = sizeof(CacheFileItem)*count;
     _stream->Read(index, sz, &bytesRead );
-    if ( bytesRead!=sz )
+    if ( bytesRead!=sz ) {
+        delete[] index;
         return false;
+    }
     // check CRC
     lUInt32 hash = calcHash( (lUInt8*)index, sz );
     if ( hdr._indexBlock._dataHash!=hash ) {
@@ -890,7 +894,8 @@ bool CacheFile::writeIndex()
         return false;
     }
 
-    updateHeader();
+    if ( !updateHeader() )
+        return false;
     _indexChanged = false;
     return true;
 }
@@ -903,8 +908,7 @@ bool CacheFile::updateHeader()
     CacheFileHeader hdr(indexItem, _size, _dirty?1:0, _domVersion);
     _stream->SetPos(0);
     lvsize_t bytesWritten = 0;
-    _stream->Write(&hdr, sizeof(hdr), &bytesWritten );
-    if ( bytesWritten!=sizeof(hdr) )
+    if ( _stream->Write(&hdr, sizeof(hdr), &bytesWritten ) != LVERR_OK || bytesWritten!=sizeof(hdr) )
         return false;
     //CRLog::trace("updateHeader finished: Dirty flag = %d", hdr._dirty);
     return true;
