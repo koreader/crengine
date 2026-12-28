@@ -2087,7 +2087,7 @@ static LVImageSourceRef lunasvgGetImageSource(lunasvg::external_context_t * xcon
         // we'd like to support embedded base64 encoded images.
         // Let's do here the bits done for this case in ldomDocument::getObjectImageStream(refName)
         lString32 refName = Utf8ToUnicode(url);
-        if ( refName.length() > 10 && refName[4] == ':' && refName.startsWith(lString32("data:image/")) ) {
+        if ( refName.length() > 10 && refName[4] == ':' && refName.substr(0, 11).startsWithNoCase(lString32("data:image/")) ) {
             LVStreamRef ref;
             // <img src="data:image/png;base64,iVBORw0KG...>
             lString32 data = refName.substr(0, 50);
@@ -2098,7 +2098,7 @@ static LVImageSourceRef lunasvgGetImageSource(lunasvg::external_context_t * xcon
             }
             // <img src="data:image/svg+xml,%3Csvg width...>
             // <img src="data:image/svg+xml;utf8,<svg...>
-            if ( data.startsWith(lString32("data:image/svg+xml")) ) {
+            if ( data.startsWithNoCase(lString32("data:image/svg+xml")) ) {
                 int pos = data.pos(U',');
                 if ( pos > 0 ) {
                     // The payload may or may not be percent-encoded (eg. a CSS
