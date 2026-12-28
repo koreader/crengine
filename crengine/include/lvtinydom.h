@@ -3249,6 +3249,9 @@ public:
         baseTagMet = false;
         headStyleText.clear();
         headStyleState = 0;
+        // (not consumed if the previous file had no <body>)
+        stylesheetLinks.clear();
+        stylesheetLinksMediaConditions.clear();
         insideHtmlTag = false;
         htmlDir.clear();
         htmlLang.clear();
