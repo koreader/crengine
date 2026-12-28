@@ -219,6 +219,38 @@ void ReadEpubNcxPageList( ldomDocument * doc, ldomNode * mapRoot, LVPageMap * pa
     }
 }
 
+static void appendImagesAltText( ldomNode * node, lString32 & text ) {
+    lUInt16 img_id = node->getDocument()->getElementNameIndex(U"img");
+    int nb_children = node->getChildCount();
+    for (int i=0; i<nb_children; i++) {
+        ldomNode * child = node->getChildNode(i);
+        if ( !child->isElement() )
+            continue;
+        if ( child->getNodeId() == img_id )
+            text << " " << child->getAttributeValue("alt");
+        else
+            appendImagesAltText( child, text );
+    }
+}
+
+// Label of a <a> or <span> in a nav toc
+static lString32 getEpubNavLabel( ldomNode * node ) {
+    lString32 label = node->getText(' ');
+    label.trimDoubleSpaces(false, false, false);
+    if ( label.empty() ) { // image only label
+        appendImagesAltText( node, label );
+        label.trimDoubleSpaces(false, false, false);
+    }
+    if ( label.empty() ) {
+        // "If the a element contains [...] that do not provide intrinsic text alternatives,
+        // it must also include a title attribute with an alternate text rendition of the
+        // link label."
+        label = node->getAttributeValue("title");
+        label.trimDoubleSpaces(false, false, false);
+    }
+    return label;
+}
+
 void ReadEpubNavToc( ldomDocument * doc, ldomNode * mapRoot, LVTocItem * baseToc, ldomDocumentFragmentWriter & appender ) {
     // http://idpf.org/epub/30/spec/epub30-contentdocs.html#sec-xhtml-nav-def
     if ( !mapRoot || !baseToc)
@@ -236,14 +268,7 @@ void ReadEpubNavToc( ldomDocument * doc, ldomNode * mapRoot, LVTocItem * baseToc
         ldomNode * a = li->findChildElement(LXML_NS_ANY, a_id, -1);
         if ( a ) {
             lString32 href = a->getAttributeValue("href");
-            lString32 title = a->getText(' ');
-            if ( title.empty() ) {
-                // "If the a element contains [...] that do not provide intrinsic text alternatives,
-                // it must also include a title attribute with an alternate text rendition of the
-                // link label."
-                title = a->getAttributeValue("title");
-            }
-            title.trimDoubleSpaces(false, false, false);
+            lString32 title = getEpubNavLabel( a );
             if ( !href.empty() ) {
                 href = DecodeHTMLUrlString(href);
                 href = appender.convertHref(href);
@@ -275,8 +300,7 @@ void ReadEpubNavToc( ldomDocument * doc, ldomNode * mapRoot, LVTocItem * baseToc
                 lString32 title;
                 ldomNode * span = li->findChildElement(LXML_NS_ANY, span_id, -1);
                 if ( span ) {
-                    title = span->getText(' ');
-                    title.trimDoubleSpaces(false, false, false);
+                    title = getEpubNavLabel( span );
                 }
                 // If none, let title empty
                 tocItem = baseToc->addChild(title, ldomXPointer(), lString32::empty_str);
