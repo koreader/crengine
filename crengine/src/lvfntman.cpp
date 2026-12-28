@@ -3216,8 +3216,7 @@ public:
             int fractional_positioning_granularity = getFractionalGlyphPositioningGranularity();
             bool use_fractional_positioning = fractional_positioning_granularity > 1;
             lInt32 cur_width_64 = 0;
-            int t;
-            for (t = 0; t < len; t++) {
+            for (int t = 0; t < len; t++) {
                 #ifdef DEBUG_MEASURE_TEXT
                     printf("MTHB t%d (=%x) ", t, text[t]);
                 #endif
@@ -3372,7 +3371,9 @@ public:
 
                 // (Not sure about how that max_width limit could play and if it could mess things)
                 if (cur_width > max_width) {
-                    if (lastFitChar < hcl + 7)
+                    // Don't stop while chars are pending to be measured with the fallback
+                    // font: their current widths are those of .notdef in this font.
+                    if ( (t_notdef_start < 0 || !has_fallback_font) && lastFitChar < hcl + 7)
                         break;
                 }
                 else {
@@ -3382,18 +3383,16 @@ public:
 
             // Process .notdef glyphs at end of text (same logic as above)
             if ( t_notdef_start >= 0 ) {
-                t_notdef_end = t < len ? t + 1 : len; // not past where we stopped at max_width
+                t_notdef_end = len;
                 if ( has_fallback_font ) {
                     #ifdef DEBUG_MEASURE_TEXT
                         printf("[...]\nMTHB ### measuring past failures at EOT with fallback font %d>%d\n",
                                                 t_notdef_start, t_notdef_end);
                     #endif
-                    // Drop BOT/EOT flags if this segment is not at start/end
+                    // Drop BOT flag if this segment is not at start (it is at end)
                     lUInt32 fb_hints = hints | LFNT_HINT_IS_FALLBACK_FONT;
                     if ( t_notdef_start > 0 )
                         fb_hints &= ~LFNT_HINT_BEGINS_PARAGRAPH;
-                    if ( t_notdef_end < len )
-                        fb_hints &= ~LFNT_HINT_ENDS_PARAGRAPH;
                     lUInt16 last_good_width = t_notdef_start > 0 ? widths[t_notdef_start-1] : 0;
                     lUInt16 chars_notdef_len = t_notdef_end - t_notdef_start;
                     lUInt16 chars_measured = fallback->measureText( text + t_notdef_start, chars_notdef_len,
