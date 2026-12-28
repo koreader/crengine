@@ -469,27 +469,32 @@ bool ExtractCoverFilenameFromCoverPageFragment( LVStreamRef stream, lString32 & 
 
 lString32 EpubGetRootFilePath(LVContainerRef m_arc)
 {
-    // check root media type
     lString32 rootfilePath;
-    lString32 rootfileMediaType;
     // read container.xml
     {
         LVStreamRef container_stream = m_arc->OpenStream(U"META-INF/container.xml", LVOM_READ);
         if ( !container_stream.isNull() ) {
             ldomDocument * doc = LVParseXMLStream( container_stream );
             if ( doc ) {
-                ldomNode * rootfile = doc->nodeFromXPath( cs32("container/rootfiles/rootfile") );
-                if ( rootfile && rootfile->isElement() ) {
-                    rootfilePath = rootfile->getAttributeValue("full-path");
-                    rootfileMediaType = rootfile->getAttributeValue("media-type");
+                // There may be multiple renditions (ie. a PDF one listed first):
+                // pick the first OPF one.
+                ldomNode * rootfiles = doc->nodeFromXPath( cs32("container/rootfiles") );
+                lUInt16 rootfile_id = doc->getElementNameIndex(U"rootfile");
+                int nb_rootfiles = (rootfiles && rootfiles->isElement()) ? rootfiles->getChildCount() : 0;
+                for (int i=0; i<nb_rootfiles; i++) {
+                    ldomNode * rootfile = rootfiles->getChildNode(i);
+                    if ( rootfile->getNodeId() != rootfile_id )
+                        continue;
+                    if ( rootfile->getAttributeValue("media-type") == "application/oebps-package+xml" ) {
+                        rootfilePath = rootfile->getAttributeValue("full-path");
+                        break;
+                    }
                 }
                 delete doc;
             }
         }
     }
 
-    if (rootfilePath.empty() || rootfileMediaType != "application/oebps-package+xml")
-        return lString32::empty_str;
     return rootfilePath;
 }
 
