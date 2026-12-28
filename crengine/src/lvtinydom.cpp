@@ -16580,6 +16580,8 @@ ldomDocument * LVParseXMLStream( LVStreamRef stream,
     doc = new ldomDocument();
     doc->setDocFlags( 0 );
 
+    // The writer uses doc when destroyed: scope it so this happens before any delete
+    {
     ldomDocumentWriter writer(doc);
     doc->setNodeTypes( elem_table );
     doc->setAttributeTypes( attr_table );
@@ -16593,6 +16595,7 @@ ldomDocument * LVParseXMLStream( LVStreamRef stream,
         }
     }
     delete parser;
+    }
     if ( error ) {
         delete doc;
         doc = NULL;
@@ -16612,6 +16615,8 @@ ldomDocument * LVParseHTMLStream( LVStreamRef stream,
     doc = new ldomDocument();
     doc->setDocFlags( 0 );
 
+    // The writer uses doc when destroyed: scope it so this happens before any delete
+    {
     ldomDocumentWriterFilter writerFilter(doc, false, HTML_AUTOCLOSE_TABLE);
     doc->setNodeTypes( elem_table );
     doc->setAttributeTypes( attr_table );
@@ -16625,6 +16630,7 @@ ldomDocument * LVParseHTMLStream( LVStreamRef stream,
         }
     }
     delete parser;
+    }
     if ( error ) {
         delete doc;
         doc = NULL;
