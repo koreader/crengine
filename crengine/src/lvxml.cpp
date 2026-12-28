@@ -2886,6 +2886,12 @@ enum parser_state_t {
 
 void LVXMLParser::SetCharset( const lChar32 * name )
 {
+    // If we have already detected UTF-16/32 from the first bytes of the stream, don't
+    // let the declared encoding override it: it is often just "UTF-16", which does
+    // not tell the endianness (and we don't recognize it when uppercase).
+    if ( m_enc_type == ce_utf16_le || m_enc_type == ce_utf16_be
+            || m_enc_type == ce_utf32_le || m_enc_type == ce_utf32_be )
+        return;
     LVTextFileBase::SetCharset( name );
     m_callback->OnEncoding( name, m_conv_table );
 }
