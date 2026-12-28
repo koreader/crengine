@@ -4756,15 +4756,7 @@ static void writeNodeEx( LVStream * stream, ldomNode * node, lString32Collection
             if (attr) {
                 lString8 attrName( UnicodeToUtf8(node->getDocument()->getAttrName(attr->id)) );
                 lString8 nsName( UnicodeToUtf8(node->getDocument()->getNsName(attr->nsid)) );
-                lString32 attrValue32( node->getDocument()->getAttrValue(attr->index) );
-                if ( ! WNEFLAG(TEXT_UNESCAPED) ) {
-                    while ( attrValue32.replace( cs32("&"), cs32(U"\xFFFF") ) ) ;
-                    while ( attrValue32.replace( cs32(U"\xFFFF"), cs32("&amp;") ) ) ;
-                    while ( attrValue32.replace( cs32("<"), cs32("&lt;") ) ) ;
-                    while ( attrValue32.replace( cs32(">"), cs32("&gt;") ) ) ;
-                    while ( attrValue32.replace( cs32("\""), cs32("&quot;") ) ) ;
-                }
-                lString8 attrValue( UnicodeToUtf8(attrValue32) );
+                lString8 attrValue( UnicodeToUtf8(node->getDocument()->getAttrValue(attr->index)) );
                 if ( WNEFLAG(SHOW_MISC_INFO) && has_styles_set ) {
                     if ( node->getNodeId() == el_pseudoElem && (attr->id == attr_Before || attr->id == attr_After) ) {
                         // Show the rendered content as the otherwise empty Before/After attribute value
@@ -4784,8 +4776,19 @@ static void writeNodeEx( LVStream * stream, ldomNode * node, lString32Collection
                 if ( nsName.length() > 0 )
                     *stream << nsName << ":";
                 *stream << attrName;
-                if ( !attrValue.empty() ) // don't show ="" if empty
-                    *stream << "=\"" << attrValue << "\"";
+                if ( !attrValue.empty() ) { // don't show ="" if empty
+                    lString8 escaped; // (attrValue is used as-is for selectors below)
+                    for ( int j=0; j<attrValue.length(); j++ ) {
+                        char c = attrValue[j];
+                        if ( WNEFLAG(TEXT_UNESCAPED) ) escaped << c;
+                        else if ( c == '&' ) escaped << "&amp;";
+                        else if ( c == '<' ) escaped << "&lt;";
+                        else if ( c == '>' ) escaped << "&gt;";
+                        else if ( c == '"' ) escaped << "&quot;";
+                        else escaped << c;
+                    }
+                    *stream << "=\"" << escaped << "\"";
+                }
                 if ( attrName == "StyleSheet" ) { // gather linked css files
                     lString32 cssFile = node->getDocument()->getAttrValue(attr->index);
                     if (!cssFiles.contains(cssFile)) {
