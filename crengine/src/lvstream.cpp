@@ -2316,6 +2316,12 @@ private:
             CRLog::error("ZIP stream: decoding error (%d)", res);
             return false;
         }
+        // No progress possible: the data ends before the expected uncompressed
+        // size (which may be wrong). Don't let our callers loop forever.
+        if (res != Z_OK && getAvailBytes() == 0) {
+            CRLog::error("ZIP stream: unexpected end of data");
+            return false;
+        }
 
 #if 0
         m_CRC = lStr_crc32(m_CRC, m_outbuf, getAvailBytes());
@@ -2335,8 +2341,10 @@ private:
             if (avail >= bytesToSkip)
                 return true;
             bytesToSkip -= avail;
-            if (!decodeNext())
+            if (!decodeNext()) {
+                m_pos = m_outpos; // don't let a later Read() access before m_outbuf
                 return false;
+            }
         }
     }
 public:
