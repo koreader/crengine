@@ -3388,10 +3388,12 @@ public:
                         printf("[...]\nMTHB ### measuring past failures at EOT with fallback font %d>%d\n",
                                                 t_notdef_start, t_notdef_end);
                     #endif
-                    // Drop BOT flag if this segment is not at start (it is at end)
+                    // Drop BOT/EOT flags if this segment is not at start/end
                     lUInt32 fb_hints = hints | LFNT_HINT_IS_FALLBACK_FONT;
                     if ( t_notdef_start > 0 )
                         fb_hints &= ~LFNT_HINT_BEGINS_PARAGRAPH;
+                    if ( t_notdef_end < len )
+                        fb_hints &= ~LFNT_HINT_ENDS_PARAGRAPH;
                     lUInt16 last_good_width = t_notdef_start > 0 ? widths[t_notdef_start-1] : 0;
                     lUInt16 chars_notdef_len = t_notdef_end - t_notdef_start;
                     lUInt16 chars_measured = fallback->measureText( text + t_notdef_start, chars_notdef_len,
