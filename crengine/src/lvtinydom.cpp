@@ -4776,8 +4776,19 @@ static void writeNodeEx( LVStream * stream, ldomNode * node, lString32Collection
                 if ( nsName.length() > 0 )
                     *stream << nsName << ":";
                 *stream << attrName;
-                if ( !attrValue.empty() ) // don't show ="" if empty
-                    *stream << "=\"" << attrValue << "\"";
+                if ( !attrValue.empty() ) { // don't show ="" if empty
+                    *stream << "=\""; // (attrValue is used as-is for selectors below)
+                    for ( int j=0; j<attrValue.length(); j++ ) {
+                        char c = attrValue[j];
+                        if ( WNEFLAG(TEXT_UNESCAPED) ) stream->Write(&c, 1, NULL);
+                        else if ( c == '&' ) *stream << "&amp;";
+                        else if ( c == '<' ) *stream << "&lt;";
+                        else if ( c == '>' ) *stream << "&gt;";
+                        else if ( c == '"' ) *stream << "&quot;";
+                        else stream->Write(&c, 1, NULL);
+                    }
+                    *stream << "\"";
+                }
                 if ( attrName == "StyleSheet" ) { // gather linked css files
                     lString32 cssFile = node->getDocument()->getAttrValue(attr->index);
                     if (!cssFiles.contains(cssFile)) {
