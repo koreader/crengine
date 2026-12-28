@@ -971,6 +971,21 @@ void createEncryptedEpubWarningDocument(ldomDocument * m_doc) {
     writer.OnTagClose(NULL, U"body");
 }
 
+// EPUB 2 still allows the deprecated OEB 1.x form, with the <dc:*> elements wrapped in
+// <dc-metadata> and the <meta> ones in <x-metadata>: move them up into <metadata>.
+static void flattenOpfMetadata( ldomDocument * doc )
+{
+    ldomNode * metadata = doc->nodeFromXPath(cs32("package/metadata"));
+    if ( !metadata || !metadata->isElement() )
+        return;
+    int nb_children = metadata->getChildCount();
+    for (int i=0; i<nb_children; i++) {
+        ldomNode * item = metadata->getChildNode(i);
+        if ( item->isElement() && (item->getNodeName() == "dc-metadata" || item->getNodeName() == "x-metadata") )
+            item->moveItemsTo( metadata, 0, item->getChildCount()-1 );
+    }
+}
+
 LVStreamRef GetEpubCoverpage(LVContainerRef arc)
 {
     // check root media type
@@ -1000,6 +1015,8 @@ LVStreamRef GetEpubCoverpage(LVContainerRef arc)
         ldomDocument * doc = LVParseXMLStream( content_stream );
         if ( !doc )
             return LVStreamRef();
+
+        flattenOpfMetadata(doc);
 
         // Iterate all package/metadata/meta
         ldomNode * metadata = doc->nodeFromXPath(lString32("package/metadata"));
@@ -1112,6 +1129,8 @@ bool ImportEpubDocument( LVStreamRef stream, ldomDocument * m_doc, LVDocViewCall
             if ( decryptor->hasIdpfObfuscatedItems() )
                 idpfUniqueIdentifier = package->getAttributeValue("unique-identifier");
         }
+
+        flattenOpfMetadata(doc);
 
         // We will gather interesting things from <package><metadata> and <package><manifest>
         ldomNode * metadata = doc->nodeFromXPath(lString32("package/metadata"));
