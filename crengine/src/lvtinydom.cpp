@@ -6065,6 +6065,12 @@ static bool IsEmptySpace( const lChar32 * text, int len )
    return true;
 }
 
+static bool IsDrawableImageType( const lString32 & type ) // lowercased MIME type
+{
+    return type.startsWith(U"image/") && type != U"image/bmp" && type != U"image/x-bmp"
+                && type != U"image/x-ms-bmp" && type != U"image/tiff";
+}
+
 bool ldomNode::isWhitespaceText() const
 {
     if ( !isText() )
@@ -9660,6 +9666,26 @@ void ldomDocumentWriter::OnText( const lChar32 * text, int len, lUInt32 flags )
                 return;
             }
         #endif
+        ldomNode * node = _currNode->_element;
+        if ( node->getNodeId() == el_object ) {
+            // <object> doesn't allow text (see fb2def.h), but its text is its fallback
+            // content: keep it, unless we are going to show this object as an image.
+            // (Ignore leading whitespace, so an object with only that stays childless,
+            // see ldomNode::isImage().)
+            if ( node->getChildCount()==0 && IsEmptySpace(text, len) )
+                return;
+            lString32 type = node->getAttributeValueLC(attr_type);
+            bool is_image = IsDrawableImageType(type);
+            if ( type.empty() ) { // type= is optional: guess from data=
+                lString32 data = node->getAttributeValueLC(attr_data);
+                is_image = data.startsWith(U"data:image/") || data.endsWith(U".jpg") || data.endsWith(U".jpeg")
+                        || data.endsWith(U".png") || data.endsWith(U".gif") || data.endsWith(U".svg")
+                        || data.endsWith(U".webp");
+            }
+            if ( !is_image )
+                _currNode->onText( text, len, flags );
+            return;
+        }
         if (_currNode->_allowText)
             _currNode->onText( text, len, flags );
     }
@@ -22303,11 +22329,13 @@ bool ldomNode::isImage() const
         case el_embed:
             return true;
         case el_object:
+            {
             // <object> can have some inner content, that should be shown when not
             // supported, ie. <object data="..."><p>unsupported video</p></object>.
             // (Using getObjectImageSource() to check if valid would return
             // a LVDummyImageSource if not, which would not help here.)
-            if ( getAttributeValueLC(attr_type).startsWithNoCase(U"image/") )
+            lString32 type = getAttributeValueLC(attr_type);
+            if ( IsDrawableImageType(type) )
                 return true;
             // Otherwise, if it has children, don't consider it as an image so its
             // inner content can be displayed (we can't use hasNonEmptyInline() as
@@ -22317,6 +22345,7 @@ bool ldomNode::isImage() const
             // If no inner content, have it displayed as a LVDummyImageSource
             // so we can see there is something there
             return true;
+            }
         case el_svg:
             // Let <svg> be handled as text when in legacy rendering mode
             // (this can allow fulltext search in SVG text content)
