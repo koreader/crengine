@@ -16635,7 +16635,8 @@ lString32 ldomDocumentFragmentWriter::convertHref( lString32 href )
 {
     if ( href.pos("://")>=0 )
         return href; // fully qualified href: no conversion
-    if ( href.length() > 10 && href[4] == ':' && href.startsWith("data:image/") )
+    // (URI schemes are case insensitive; substr() to not uppercase a huge base64 string)
+    if ( href.length() > 10 && href[4] == ':' && href.substr(0, 11).startsWithNoCase(lString32("data:image/")) )
         return href; // base64 encoded image (<img src="data:image/png;base64,iVBORw0KG...>): no conversion
 
     //CRLog::trace("convertHref(%s, codeBase=%s, filePathName=%s)", LCSTR(href), LCSTR(codeBase), LCSTR(filePathName));
@@ -22557,7 +22558,7 @@ LVStreamRef ldomDocument::getObjectImageStream( lString32 refName )
     if ( refName.startsWith(lString32(BLOB_NAME_PREFIX)) ) {
         return _blobCache.getBlob(refName);
     }
-    if ( refName.length() > 10 && refName[4] == ':' && refName.startsWith(lString32("data:image/")) ) {
+    if ( refName.length() > 10 && refName[4] == ':' && refName.substr(0, 11).startsWithNoCase(lString32("data:image/")) ) {
         // <img src="data:image/png;base64,iVBORw0KG...>
         lString32 data = refName.substr(0, 50);
         int pos = data.pos(U";base64,");
@@ -22568,7 +22569,7 @@ LVStreamRef ldomDocument::getObjectImageStream( lString32 refName )
         }
         // <img src="data:image/svg+xml,%3Csvg width...>
         // <img src="data:image/svg+xml;utf8,<svg...>
-        if ( data.startsWith(lString32("data:image/svg+xml")) ) {
+        if ( data.startsWithNoCase(lString32("data:image/svg+xml")) ) {
             int pos = data.pos(U',');
             if ( pos > 0 ) {
                 // The payload may or may not be percent-encoded (eg. a CSS

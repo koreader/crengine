@@ -1906,7 +1906,7 @@ static void resolve_url_path( lString8 & str, lString32 codeBase ) {
     if (path.startsWith(U"\"") || path.startsWith(U"'")) path = path.substr(1);
     if (path.endsWith(U"\"") || path.endsWith(U"'")) path = path.substr(0, path.length() - 1);
     path.trim();
-    if (path.startsWith(lString32("data:image"))) {
+    if (path.substr(0, 10).startsWithNoCase(lString32("data:image"))) {
         // base64 encoded image: leave as-is
     }
     else {
