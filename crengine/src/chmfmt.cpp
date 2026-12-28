@@ -920,6 +920,8 @@ ldomDocument * LVParseCHMHTMLStream( LVStreamRef stream, lString32 defEncodingNa
     doc->setDocFlags( 0 );
     doc->setAllTypesFrom(parent_doc);
 
+    // The writer uses doc when destroyed: scope it so this happens before any delete
+    {
     ldomDocumentWriterFilter writerFilter(doc, false, HTML_AUTOCLOSE_TABLE);
     writerFilter.setFlags(writerFilter.getFlags() | TXTFLG_CONVERT_8BIT_ENTITY_ENCODING);
 
@@ -933,6 +935,7 @@ ldomDocument * LVParseCHMHTMLStream( LVStreamRef stream, lString32 defEncodingNa
         }
     }
     delete parser;
+    }
     if ( error ) {
         delete doc;
         doc = NULL;
