@@ -2397,7 +2397,8 @@ public:
             return LVERR_FAIL;
 
         if (abspos > m_zstream.total_out) {
-            if (!skip(abspos - m_zstream.total_out))
+            // skip() counts from the start of the current output buffer
+            if (!skip(abspos - m_outpos))
                 return LVERR_FAIL;
         }
         else if (abspos < m_outpos) {
