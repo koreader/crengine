@@ -13,18 +13,21 @@ public:
     lString32 mediaType;
     lString32 id;
     lString32 title;
+    lString32 fallback; // id of the manifest item to use if we can't handle this one
     bool is_xhtml;
     bool nonlinear;
-    EpubItem()
+    int spine_index; // -1 if not in the spine
+    EpubItem() : spine_index(-1)
     { }
     EpubItem( const EpubItem & v )
-        : href(v.href), mediaType(v.mediaType), id(v.id), is_xhtml(v.is_xhtml)
+        : href(v.href), mediaType(v.mediaType), id(v.id), fallback(v.fallback), is_xhtml(v.is_xhtml), spine_index(v.spine_index)
     { }
     EpubItem & operator = ( const EpubItem & v )
     {
         href = v.href;
         mediaType = v.mediaType;
         id = v.id;
+        fallback = v.fallback;
         return *this;
     }
 };
@@ -1522,6 +1525,7 @@ bool ImportEpubDocument( LVStreamRef stream, ldomDocument * m_doc, LVDocViewCall
                 epubItem->id = id;
                 epubItem->mediaType = mediaType;
                 epubItem->is_xhtml = mediaType == "application/xhtml+xml";
+                epubItem->fallback = item->getAttributeValue("fallback");
                 epubItems.add( epubItem );
 
                 if ( isEpub3 && navHref.empty() ) {
@@ -1590,6 +1594,7 @@ bool ImportEpubDocument( LVStreamRef stream, ldomDocument * m_doc, LVDocViewCall
                     EpubItem * epubItem = epubItems.findById( item->getAttributeValue("idref") );
                     if ( epubItem ) {
                         epubItem->nonlinear = lString32(item->getAttributeValue("linear")).lowercase() == U"no";
+                        epubItem->spine_index = spineItems.length();
                         spineItems.add( epubItem );
                     }
                 }
@@ -1644,6 +1649,20 @@ bool ImportEpubDocument( LVStreamRef stream, ldomDocument * m_doc, LVDocViewCall
     writer.OnTagOpenNoAttr(U"", U"body");
     int fragmentCount = 0;
     size_t spineItemsNb = spineItems.length();
+    const int max_fallbacks = 8; // avoid looping on circular fallback chains
+    if ( relaxed_spine ) {
+        // Links to a fallback file should lead to the DocFragment of the spine item
+        // it may replace (spine items get their own substitution just below)
+        for ( size_t i=0; i<spineItemsNb; i++ ) {
+            EpubItem * item = epubItems.findById( spineItems[i]->fallback );
+            for ( int n=0; item && n<max_fallbacks; n++, item = epubItems.findById( item->fallback ) ) {
+                // (Not for raster images: <img src=> to them must keep pointing to the file)
+                bool is_raster = item->mediaType.startsWith(U"image/") && item->mediaType != U"image/svg+xml";
+                if ( item->spine_index < 0 && !is_raster )
+                    appender.addPathSubstitution( LVCombinePaths(codeBase, item->href), cs32("_doc_fragment_") + fmt::decimal(i) );
+            }
+        }
+    }
     for ( size_t i=0; i<spineItemsNb; i++ ) {
         if (relaxed_spine || spineItems[i]->is_xhtml) {
             // ldomDocumentFragmentWriter will get all id=, href=, src=... prefixed
@@ -1673,12 +1692,31 @@ bool ImportEpubDocument( LVStreamRef stream, ldomDocument * m_doc, LVDocViewCall
                 // ones and get all xpointers (highlights, last page) invalid
                 // because their DocFragment index has been shifted.
                 bool handled = false;
-                appender.setCodeBase( name );
                 appender.setNonLinearFlag(spineItems[i]->nonlinear);
                 appender.setFragmentType(); // unset
-                CRLog::debug("Checking fragment: %s", LCSTR(name));
-                LVStreamRef stream = m_arc->OpenStream(name.c_str(), LVOM_READ);
-                if ( !stream.isNull() ) {
+                // If we fail parsing a spine item, try the ones in its manifest fallback chain
+                EpubItem * item = spineItems[i];
+                for ( int n=0; item && !handled && n<=max_fallbacks; n++, item = epubItems.findById( item->fallback ) ) {
+                    if ( n > 0 && !relaxed_spine )
+                        break;
+                    bool is_raster = item->mediaType.startsWith(U"image/") && item->mediaType != U"image/svg+xml";
+                    if ( n > 0 && is_raster )
+                        continue; // we can't parse them
+                    lString32 path = LVCombinePaths(codeBase, item->href);
+                    LVStreamRef stream = m_arc->OpenStream(path.c_str(), LVOM_READ);
+                    if ( stream.isNull() )
+                        continue;
+                    // A fallback may be shared by multiple spine items, or be in the spine itself:
+                    // its ids and links must get the prefix of the DocFragment we are building
+                    if ( n > 0 )
+                        appender.addPathSubstitution( path, cs32("_doc_fragment_") + fmt::decimal(i) );
+                    // An image in the spine usually has a XHTML fallback showing it: its
+                    // <img src=> must not be converted to a link to this DocFragment
+                    bool wraps_image = n > 0 && spineItems[i]->mediaType.startsWith(U"image/");
+                    if ( wraps_image )
+                        appender.addPathSubstitution( name, lString32::empty_str );
+                    appender.setCodeBase( path );
+                    CRLog::debug("Checking fragment: %s", LCSTR(path));
                     LVHTMLParser parser(stream, &appender);
                     if ( parser.CheckFormat() && parser.Parse() && appender.hasMetBaseTag() ) {
                         // CheckFormat() is not perfect (the two bytes "ul" in some encrypted stream
@@ -1714,8 +1752,14 @@ bool ImportEpubDocument( LVStreamRef stream, ldomDocument * m_doc, LVDocViewCall
                             fragmentCount++;
                         }
                     }
+                    if ( wraps_image )
+                        appender.addPathSubstitution( name, cs32("_doc_fragment_") + fmt::decimal(i) );
+                    // Give back to a fallback in the spine its own prefix
+                    if ( n > 0 && item->spine_index >= 0 )
+                        appender.addPathSubstitution( path, cs32("_doc_fragment_") + fmt::decimal(item->spine_index) );
                 }
                 if ( !handled && relaxed_spine ) {
+                    appender.setCodeBase( name );
                     CRLog::error("Document type is not XML/XHTML for fragment %s", LCSTR(name));
                     appender.setFragmentType(U"SpineItemUnsupported");
                     // Create a dummy DocFragment with info about what we couldn't handle
