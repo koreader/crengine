@@ -3205,9 +3205,7 @@ bool LVXMLParser::Parse()
                     for ( ;!m_eof; )
                     {
                         ch = PeekCharFromBuffer();
-                        if (ch=='>')
-                            break;
-                        if (!qChar && IsSpaceChar(ch))
+                        if (!qChar && (ch=='>' || IsSpaceChar(ch)))
                             break;
                         if (qChar && ch==qChar)
                         {
