@@ -2587,6 +2587,11 @@ public:
                     break;
                 }
             }
+            // Stop at the signature nearest the end of the file: earlier ones
+            // may just be bytes inside some (stored or compressed) entry data.
+            // With ZIP64, keep looking for the ZIP64 EOCD record.
+            if (found64 || (found && !require64))
+                break;
             if (fileSize < sizeof(ReadBuf) - 4)
                 CurPos = (lvoffset_t)(-fileSize);
             else
