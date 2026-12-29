@@ -734,7 +734,7 @@ public:
 #endif
                     } else if ( dither && bpp == 8 ) {
                         dcl = rgbToGray( cl );
-                        dcl = dither_o8x8( x, yy, dcl );
+                        dcl = dither_o8x8( x, yy, dcl, dst->getDitherLevels() );
                     } else {
                         dcl = rgbToGray( cl, bpp );
                     }
