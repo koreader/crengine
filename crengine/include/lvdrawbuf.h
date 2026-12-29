@@ -266,6 +266,7 @@ protected:
     bool _invertImages;
     bool _invertColors;
     bool _ditherImages;
+    int _ditherLevels;
     bool _smoothImages;
     int _drawnImagesCount;
     int _drawnImagesSurface;
@@ -281,6 +282,9 @@ public:
     virtual bool getInvertColors() const { return _invertColors; }
     /// set to true to enforce dithering (only relevant for 8bpp Gray drawBuf)
     virtual void setDitherImages( bool dither ) { _ditherImages = dither; }
+    /// number of levels to dither images to (16 by default)
+    void setDitherLevels( int levels ) { _ditherLevels = levels; }
+    int getDitherLevels() const { return _ditherLevels; }
     /// set to true to switch to a more costly smooth scaler instead of nearest neighbor
     virtual void setSmoothScalingImages( bool smooth ) { _smoothImages = smooth; }
     virtual bool getSmoothScalingImages() const { return _smoothImages; }
@@ -327,8 +331,8 @@ public:
     int getDrawnImagesSurface() const { return _drawnImagesSurface; }
 
     LVBaseDrawBuf() : _dx(0), _dy(0), _rowsize(0), _data(NULL), _drawExtraInfo(NULL), _hidePartialGlyphs(true),
-                        _invertImages(false), _invertColors(false), _ditherImages(false), _smoothImages(false),
-                        _drawnImagesCount(0), _drawnImagesSurface(0) { }
+                        _invertImages(false), _invertColors(false), _ditherImages(false), _ditherLevels(16),
+                        _smoothImages(false), _drawnImagesCount(0), _drawnImagesSurface(0) { }
     virtual ~LVBaseDrawBuf() { }
 };
 
@@ -491,7 +495,7 @@ lUInt32 combineColors( lUInt32 foreColor, lUInt32 backColor );
 	#define UINT8_MAX (255U)
 #endif
 
-// Quantize an 8-bit color value down to a palette of 16 evenly spaced colors, using an ordered 8x8 dithering pattern.
+// Quantize an 8-bit color value down to a palette of evenly spaced colors, using an ordered 8x8 dithering pattern.
 // With a grayscale input, this happens to match the eInk palette perfectly ;).
 // If the input is not grayscale, and the output fb is not grayscale either,
 // this usually still happens to match the eInk palette after the EPDC's own quantization pass.
@@ -499,7 +503,7 @@ lUInt32 combineColors( lUInt32 foreColor, lUInt32 backColor );
 // & https://github.com/ImageMagick/ImageMagick/blob/ecfeac404e75f304004f0566557848c53030bad6/MagickCore/threshold.c#L1627
 // NOTE: As the references imply, this is straight from ImageMagick,
 //       with only minor simplifications to enforce Q8 & avoid fp maths.
-static inline lUInt8 dither_o8x8(int x, int y, lUInt8 v)
+static inline lUInt8 dither_o8x8(int x, int y, lUInt8 v, int levels)
 {
 	// c.f., https://github.com/ImageMagick/ImageMagick/blob/ecfeac404e75f304004f0566557848c53030bad6/config/thresholds.xml#L107
 	static const lUInt8 threshold_map_o8x8[] = { 1,  49, 13, 61, 4,  52, 16, 64, 33, 17, 45, 29, 36, 20, 48, 32,
@@ -508,7 +512,7 @@ static inline lUInt8 dither_o8x8(int x, int y, lUInt8 v)
 						      11, 59, 7,  55, 10, 58, 6,  54, 43, 27, 39, 23, 42, 26, 38, 22 };
 
 	// Constants:
-	// Quantum = 8; Levels = 16; map Divisor = 65
+	// Quantum = 8; map Divisor = 65
 	// QuantumRange = 0xFF
 	// QuantumScale = 1.0 / QuantumRange
 	//
@@ -517,7 +521,8 @@ static inline lUInt8 dither_o8x8(int x, int y, lUInt8 v)
 	//       With a Q8 input value, we're at no risk of ever underflowing, so, keep to unsigned maths.
 	//       Technically, an uint16_t would be wide enough, but it gains us nothing,
 	//       and requires a few explicit casts to make GCC happy ;).
-	lUInt32 t = DIV255(v * ((15U << 6) + 1U));
+	const lUInt32 n = levels - 1U;
+	lUInt32 t = DIV255(v * ((n << 6) + 1U));
 	// level = t / (D-1);
 	const lUInt32 l = (t >> 6U);
 	// t -= l * (D-1);
@@ -525,10 +530,10 @@ static inline lUInt8 dither_o8x8(int x, int y, lUInt8 v)
 
 	// map width & height = 8
 	// c = ClampToQuantum((l+(t >= map[(x % mw) + mw * (y % mh)])) * QuantumRange / (L-1));
-	const lUInt32 q = ((l + (t >= threshold_map_o8x8[(x & 7U) + 8U * (y & 7U)])) * 17U);
+	const lUInt32 q = ((l + (t >= threshold_map_o8x8[(x & 7U) + 8U * (y & 7U)])) * (UINT8_MAX / n));
 	// NOTE: We're doing unsigned maths, so, clamping is basically MIN(q, UINT8_MAX) ;).
 	//       The only overflow we should ever catch should be for a few white (v = 0xFF) input pixels
-	//       that get shifted to the next step (i.e., q = 272 (0xFF + 17)).
+	//       that get shifted to the next step (i.e., q = 0xFF + 0xFF / n).
 	return (q > UINT8_MAX ? UINT8_MAX : static_cast<lUInt8>(q));
 }
 
