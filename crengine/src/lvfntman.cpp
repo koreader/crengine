@@ -3368,7 +3368,9 @@ public:
 
                 // (Not sure about how that max_width limit could play and if it could mess things)
                 if (cur_width > max_width) {
-                    if (lastFitChar < hcl + 7)
+                    // Don't stop while chars are pending to be measured with the fallback
+                    // font: their current widths are those of .notdef in this font.
+                    if ( (t_notdef_start < 0 || !has_fallback_font) && lastFitChar < hcl + 7)
                         break;
                 }
                 else {
