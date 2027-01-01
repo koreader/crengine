@@ -5654,7 +5654,11 @@ static bool hasDecorations( ldomNode * node ) {
         return false;
     // (If not css_val_color, it is "currentcolor", see DrawDocument())
     lUInt32 bg_color = style->background_color.type == css_val_color ? style->background_color.value : style->color.value;
-    return !IS_COLOR_FULLY_TRANSPARENT(bg_color) || !style->background_image.empty();
+    if ( !IS_COLOR_FULLY_TRANSPARENT(bg_color) )
+        return true;
+    if ( !style->background_image.empty() )
+        return true;
+    return false;
 }
 
 // Whether 'node' or any descendant introduces a float or initial-letter that could overflow into siblings
@@ -5671,7 +5675,8 @@ static bool hasFlowExclusion( ldomNode * node ) {
 }
 
 // Mark unneeded footnotes (and their extensions) to skip. Returns false if the fragment must be
-// rendered whole (floats/initial-letters that may affect following footnotes, or decorated ancestors).
+// rendered whole (floats/initial-letters that may affect following footnotes, or decorated ancestors):
+// stops at the first such node, as 'skipped' is then dropped and the whole DocFragment rendered.
 static bool markSkippedFootNotes( ldomNode * node, LVHashTable<lUInt32, bool> & wanted,
                                   LVHashTable<lUInt32, bool> & skipped ) {
     for ( int i=0; i < (int)node->getChildCount(); i++ ) {
@@ -5726,7 +5731,8 @@ bool ldomDocument::layoutFootNotes( ldomNode * fragment, LVArray<ldomNode *> & t
     // (Styled by prepareLinkedFootNotes(), but still with the previous rendering methods)
     if ( !markSkippedFootNotes( fragment, wanted, skipped ) )
         return false;
-    lvdomElementFormatRec rect = RenderRectAccessor( fragment );
+    // Backup of this DocFragment's position, overwritten by the layout below
+    lvdomElementFormatRec saved_rect = RenderRectAccessor( fragment );
 
     _renderedBlockCache.clear();
     fragment->initNodeRendMethodRecursive( &skipped );
@@ -5742,7 +5748,7 @@ bool ldomDocument::layoutFootNotes( ldomNode * fragment, LVArray<ldomNode *> & t
     savePartialFootNotes( context, &wanted );
 
     // Restore this DocFragment's position so its current pages still map to it and trigger rendering.
-    fragment->setRenderData( rect );
+    fragment->setRenderData( saved_rect );
     return true;
 }
 
@@ -7990,7 +7996,7 @@ void ldomNode::initNodeRendMethod()
     // On re-rendering:
     //   Styles are first applied recursively, parents first (because
     //   of inheritance).
-    //   This method is then called thru recurseElementsDeepFirst, so
+    //   This method is then called thru initNodeRendMethodRecursive(), so
     //   from deepest children up to their parents up to the root node.
     // So, this method should decide how this node is going to be
     // rendered (inline, block containing other blocks, or final block
