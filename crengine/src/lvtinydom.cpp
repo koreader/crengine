@@ -6061,8 +6061,12 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
             resetNodeNumberingProps();
 
             // Save rendering settings and hash, so a next checkRenderContext() can notice any new change
-            // (This also forgets the DocFragments rendered with previous settings.)
             updateRenderContext();
+            // Forget the partial renderings and their footnotes: going back to earlier settings (ie. rotating
+            // back) gives the same _doc_rendering_hash, but these footnotes may have been laid out since.
+            _rendered_fragments.clear();
+            _styled_fragments.clear();
+            _partial_footnotes.clear();
             // Let frontend know some partial rerenderings is needed, so it can trigger drawing
             // of the current page and get the current DocFragment partially rerendered.
             _rerendering_delayed = true;
@@ -19985,11 +19989,6 @@ void ldomDocument::updateRenderContext()
     CRLog::info("Updating render properties: styleHash=%x, stylesheetHash=%x, docflags=%x, width=%x, height=%x, nodeDisplayStyleHash=%x",
                 _hdr.render_style_hash, _hdr.stylesheet_hash, _hdr.render_docflags, _hdr.render_dx, _hdr.render_dy, _hdr.node_displaystyle_hash);
     _doc_rendering_hash = _hdr.getRenderingHash();
-    // Forget the partial renderings and their footnotes: going back to earlier settings (ie. rotating
-    // back) gives the same _doc_rendering_hash, but these footnotes may have been laid out since.
-    _rendered_fragments.clear();
-    _styled_fragments.clear();
-    _partial_footnotes.clear();
     lUInt32 hints_hash = _ua_stylesheet.getHash();
     hints_hash = hints_hash * 31 + _docFlags;
     hints_hash = hints_hash * 31 + dx;

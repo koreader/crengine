@@ -1524,7 +1524,7 @@ void LVRendPageList::replacePages(int old_y, int old_h, LVRendPageList * pages, 
         // area, as the pages showing them may be already rerendered, and won't be again.
         // (Footnotes located elsewhere are relative to their node, so not affected.)
         for ( int j=0; j < pi->footnotes.length(); j++ ) {
-            if ( pi->footnotes[j].node )
+            if ( pi->footnotes[j].node_index )
                 continue; // relative to its node: not affected
             if ( pi->footnotes[j].start >= old_y + old_h )
                 pi->footnotes[j].start += next_pages_shift_y;

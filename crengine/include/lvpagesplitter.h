@@ -74,12 +74,12 @@ public:
     int height;
     // For partial rerendering: when not 0, the footnote content is in this node (in another
     // DocFragment) and 'start' is relative to its top. Not serialized.
-    lUInt32 node;
+    lUInt32 node_index;
     LVPageFootNoteInfo()
-    : start(0), height(0), node(0)
+    : start(0), height(0), node_index(0)
     { }
     LVPageFootNoteInfo( int s, int h, lUInt32 n=0 )
-    : start(s), height(h), node(n)
+    : start(s), height(h), node_index(n)
     { }
 };
 
@@ -340,7 +340,7 @@ class LVFootNote : public LVRefCounter {
     lString32 id;
     bool is_actual; // set when a LVFootNote holds text (it should then never become a proxy to another one)
     LVFootNote * actual_footnote; // when set, this LVFootNote is a proxy to this actual_footnote
-    lUInt32 node_index; // see LVPageFootNoteInfo::node
+    lUInt32 node_index; // see LVPageFootNoteInfo::node_index
     CompactArray<LVRendLineInfo*, 2, 4> lines;
 public:
     LVFootNote( lString32 noteId )
@@ -574,7 +574,7 @@ public:
     // being called twice and a double free crash)
     lString32Collection * getLinkIds() { return &link_ids; }
 
-    /// mark start of foot note ('node_index': see LVPageFootNoteInfo::node)
+    /// mark start of foot note ('node_index': see LVPageFootNoteInfo::node_index)
     void enterFootNote( lString32 id );
     void enterFootNote( lString32Collection & ids, bool appending, lUInt32 node_index=0 );
 

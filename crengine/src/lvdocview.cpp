@@ -2170,7 +2170,7 @@ void LVDocView::drawPageTo(LVDrawBuf * drawbuf, LVRendPageInfo & page,
 				draw_extra_info.content_overflow_clip.bottom = fullRect.bottom - m_pageMargins.bottom - footnotes_height - footnote_margin/2;
 			}
 
-			if ( !page.height && m_doc->isPartialRerenderingEnabled() ) {
+			if ( page.height == 0 && m_doc->isPartialRerenderingEnabled() ) {
 				// A page with only footnotes draws no main text, which is what gets its DocFragment
 				// rerendered after a settings change: do it here.
 				m_doc->partialRenderAt( start );
@@ -2224,10 +2224,10 @@ void LVDocView::drawPageTo(LVDrawBuf * drawbuf, LVRendPageInfo & page,
 				ldomNode * fnode = m_doc->getRootNode();
 				int fdoc_x = 0;
 				int fdoc_y = -fstart;
-				if ( page.footnotes[fn].node ) {
+				if ( page.footnotes[fn].node_index ) {
 					// Footnote located in another DocFragment, possibly not yet rendered
-					fnode = m_doc->getFootNoteDrawPosition(page.footnotes[fn].node, fstart, fdoc_x, fdoc_y);
-					if ( !fnode ) {
+					fnode = m_doc->getFootNoteDrawPosition(page.footnotes[fn].node_index, fstart, fdoc_x, fdoc_y);
+					if ( !fnode ) { // safety: shouldn't happen, drawing the main text returned early
 						fy += fheight;
 						continue;
 					}
