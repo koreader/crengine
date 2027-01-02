@@ -2170,6 +2170,15 @@ void LVDocView::drawPageTo(LVDrawBuf * drawbuf, LVRendPageInfo & page,
 				draw_extra_info.content_overflow_clip.bottom = fullRect.bottom - m_pageMargins.bottom - footnotes_height - footnote_margin/2;
 			}
 
+			if ( page.height == 0 && m_doc->isPartialRerenderingEnabled() ) {
+				// A page with only footnotes draws no main text, which is what gets its DocFragment
+				// rerendered after a settings change: do it here.
+				m_doc->partialRenderAt( start );
+				if ( m_doc->getPartialRerenderingsCount() != prev_partial_rerenderings_count ) {
+					return; // this page may have been deleted/replaced
+				}
+			}
+
 			// draw main page text
 			if ( m_markRanges.length() )
 				CRLog::trace("Entering DrawDocument() : %d ranges", m_markRanges.length());
@@ -2212,15 +2221,30 @@ void LVDocView::drawPageTo(LVDrawBuf * drawbuf, LVRendPageInfo & page,
 				clip.bottom = fy + fheight;
 				// We keep the original clip.left/right unchanged
 				drawbuf->SetClipRect(&clip);
-				DrawDocument(*drawbuf, m_doc->getRootNode(),
+				ldomNode * fnode = m_doc->getRootNode();
+				int fdoc_x = 0;
+				int fdoc_y = -fstart;
+				if ( page.footnotes[fn].node_index ) {
+					// Footnote located in another DocFragment, possibly not yet rendered
+					fnode = m_doc->getFootNoteDrawPosition(page.footnotes[fn].node_index, fstart, fdoc_x, fdoc_y);
+					if ( !fnode ) { // safety: shouldn't happen, drawing the main text returned early
+						fy += fheight;
+						continue;
+					}
+				}
+				DrawDocument(*drawbuf, fnode,
 						pageRect->left + m_pageMargins.left, // x0
 						fy,                                  // y0
 						pageRect->width() - m_pageMargins.left - m_pageMargins.right, // dx
 						fheight,  // dy
-						0,        // doc_x
-						-fstart,  // doc_y
+						fdoc_x,   // doc_x
+						fdoc_y,   // doc_y
 						m_dy,     // page_height
 						&m_markRanges);
+				if ( m_doc->getPartialRerenderingsCount() != prev_partial_rerenderings_count ) {
+					// Drawing it rerendered its DocFragment: this page may have been replaced
+					return;
+				}
 				fy += fheight;
 			}
 			if ( has_footnotes) {

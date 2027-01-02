@@ -1047,6 +1047,10 @@ static void cache_node_checked_property( const ldomNode * node, int property, in
 {
     if ( !allow_cache) // (check put in here to keep calling code simpler)
         return;
+#if BUILD_LITE!=1
+    if ( node->getNodeId() == el_DocFragment && node->getDocument()->isPartialRerenderingEnabled() )
+        return; // don't clobber DocFragment rects needed by partial rerendering (always disabled when full rendering)
+#endif
     RenderRectAccessor fmt( (ldomNode*)node );
     if ( !RENDER_RECT_HAS_FLAG(fmt, TEMP_USED_AS_CSS_CHECK_CACHE) ) {
         // Clear it from past rendering stuff: we're processing stylesheets,
@@ -7198,7 +7202,7 @@ bool LVCssSelectorRule::check( const ldomNode * & node, bool allow_cache ) const
                     LVCssSelector * selector = getSubSelectors().get();
                     while ( selector ) {
                         const ldomNode * n = node; // We don't want to update 'node'
-                        if ( selector->check(n) ) {
+                        if ( selector->check(n, allow_cache) ) {
                             if ( _attrid == csspc_not ) {
                                 // :not() : any match is enough to fail
                                 return false;
